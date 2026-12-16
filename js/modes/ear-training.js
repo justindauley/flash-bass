@@ -20,12 +20,16 @@
       }
       mount.appendChild(row);
       function showChoices() {
-        mount.appendChild(C.choiceButtons(q, function (choice, ok) { api.answer(ok, { chosen: choice }); }));
+        mount.appendChild(C.choiceButtons(q, function (choice, ok) {
+          FB.audio.stop();
+          api.answer(ok, { chosen: choice });
+        }));
       }
       // Sound off or volume zero: don't let the player guess blind. Offer to turn sound on first;
       // the answer buttons (and their keyboard shortcuts) only appear after that.
       if (!FB.audio.isOn()) {
         C.bindKeys(null);
+        row.hidden = true;
         var gate = el('div', { class: 'sound-off' },
           el('p', { text: '🔇 Sound is off, and this question needs your ears.' }),
           el('button', { class: 'btn primary', type: 'button', text: 'Turn sound on', onclick: function () {
@@ -33,6 +37,7 @@
             if (!(FB.store.settings().volume > 0)) FB.store.setSetting('volume', 0.8);
             FB.audio.unlock();
             gate.remove();
+            row.hidden = false;
             showChoices();
             pulse(play); api.play(q.sound);
           } }));
@@ -40,7 +45,7 @@
         return;
       }
       showChoices();
-      setTimeout(function () { pulse(play); api.play(q.sound); }, 400);
+      if (mount.isConnected) FB.audio.playLater(q.sound, 400, function () { pulse(play); });
     }
   };
 

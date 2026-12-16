@@ -23,7 +23,7 @@
     U.clear(root).appendChild(el('div', { class: 'screen settings' },
       el('header', { class: 'page-head' }, el('h1', { text: '⚙️ Settings' })),
       el('section', { class: 'card-box' },
-        toggle('sound', 'Sound', 'Bass notes and game sounds'),
+        toggle('sound', 'Sound', 'Bass notes and game sounds', function () { FB.audio.stop(); }),
         el('label', { class: 'setting' }, el('div', {}, el('strong', { text: 'Volume' })), vol),
         toggle('octaveUp', 'Phone speaker boost', 'Plays notes one octave higher. Phone speakers can\'t play the lowest bass notes; use headphones for the real sound.'),
         el('div', { class: 'setting' }, el('div', {}, el('strong', { text: 'Test sound' }), el('div', { class: 'muted small', text: 'Plays E A D G. Silent? Turn your phone\'s silent mode off, turn the volume up, or try headphones.' })),

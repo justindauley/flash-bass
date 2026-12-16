@@ -24,21 +24,26 @@
           if (ok) {
             var show = q.revealAll ? q.targets : [{ s: s, f: f }];
             show.forEach(function (t) { dots.push({ s: t.s, f: t.f, label: T.pretty(T.nameOf(T.midiAt(t.s, t.f))), cls: 'good' }); });
-            FB.audio.playPos(s, f);
           } else {
             dots.push({ s: s, f: f, label: tappedName, cls: 'bad' });
             q.targets.forEach(function (t) { dots.push({ s: t.s, f: t.f, label: T.pretty(T.nameOf(T.midiAt(t.s, t.f))), cls: 'good' }); });
           }
           board.setDots(dots);
           board.classList.remove('tappable');
-          var q2 = ok ? q : Object.assign({}, q, { explain: 'You tapped ' + tappedName + '. ' + (q.explain || '') });
+          // Let feedback play exactly one example: the interval, or a single correct spot.
+          var target = ok ? { s: s, f: f } : q.targets[0];
+          var q2 = Object.assign({}, q, {
+            revealSound: q.revealSound || { kind: 'pos', s: target.s, f: target.f },
+            explain: ok ? q.explain : 'You tapped ' + tappedName + '. ' + (q.explain || '')
+          });
           api.answer(ok, { chosen: tappedName, q: q2 });
-          if (!ok) setTimeout(function () { FB.audio.playPos(q.targets[0].s, q.targets[0].f); }, 450);
         }
       });
       var wrap = el('div', { class: 'visual visual-fretboard tap-board' + (q.view[1] - q.view[0] > 7 ? ' wide' : '') }, board);
       mount.appendChild(wrap);
-      mount.appendChild(el('p', { class: 'q-hint', text: 'Tap a spot on the neck. Open strings are left of the nut.' }));
+      var hint = q.view[0] > 0 ? 'Use frets ' + q.view[0] + ' to ' + q.view[1] + '.' : 'Open strings are left of the nut.';
+      if (q.view[1] - q.view[0] > 7) hint += ' Slide the neck sideways to see more frets.';
+      mount.appendChild(el('p', { class: 'q-hint', text: hint }));
       C.bindKeys(null);
       if (q.view[1] - q.view[0] > 7) setTimeout(function () { scrollToDots(wrap, q); }, 30);
     }

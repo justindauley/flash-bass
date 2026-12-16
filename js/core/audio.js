@@ -11,6 +11,7 @@
   'use strict';
   var FB = window.FB;
   var ctx = null, master = null, cache = {};
+  var pending = null, current = null;
 
   function settings() {
     return (FB.store && FB.store.settings()) || { sound: true, volume: 0.8, octaveUp: false };
@@ -112,18 +113,47 @@
     return cache[midi];
   }
 
+  // A listening example owns one group of notes, including notes scheduled in the future.
+  // Fade the old group out before the next pluck starts. Game blips bypass this group.
+  function stop() {
+    clearTimeout(pending);
+    pending = null;
+    if (!current) return;
+    var until = ctx.currentTime + 0.006;
+    current.bus.gain.setValueAtTime(1, ctx.currentTime);
+    current.bus.gain.linearRampToValueAtTime(0, until);
+    current.notes.forEach(function (src) { src.stop(until); });
+    current = null;
+  }
+
+  /** One shared timer for autoplay, flips and answer feedback. Listen always wins. */
+  function playLater(spec, delayMs, onStart) {
+    stop();
+    if (!spec) return;
+    pending = setTimeout(function () {
+      pending = null;
+      play(spec);
+      if (onStart) onStart();
+    }, delayMs);
+  }
+
   /**
-   * Play one bass note.
+   * Add a note to the current example.
    * opts: when (seconds from now), dur (seconds, default 1.6), vel (0..1)
    */
-  function playNote(midi, opts) {
+  function scheduleNote(midi, opts) {
     opts = opts || {};
     var st = settings();
-    if (!st.sound) return;
-    if (!ensure()) return;
-    checkRunning();
+    if (!st.sound || st.volume <= 0) return;
+    if (!current) {
+      if (!ensure()) return;
+      checkRunning();
+      current = { bus: ctx.createGain(), notes: [], start: ctx.currentTime + 0.01 };
+      current.bus.connect(master);
+    }
+    var group = current;
     if (st.octaveUp) midi += 12;
-    var start = ctx.currentTime + (opts.when || 0) + 0.01;
+    var start = group.start + (opts.when || 0);
     var dur = opts.dur || 1.6;
     var src = ctx.createBufferSource();
     src.buffer = bufferFor(midi);
@@ -138,24 +168,35 @@
     env.gain.linearRampToValueAtTime(0, start + dur);
     src.connect(tone);
     tone.connect(env);
-    env.connect(master);
+    env.connect(group.bus);
+    group.notes.push(src);
+    src.onended = function () {
+      group.notes.splice(group.notes.indexOf(src), 1);
+      if (!group.notes.length) {
+        group.bus.disconnect();
+        if (current === group) current = null;
+      }
+    };
     src.start(start);
     src.stop(start + dur + 0.05);
   }
 
+  function playNote(midi, opts) { stop(); scheduleNote(midi, opts); }
   function playPos(s, f, opts) { playNote(FB.theory.midiAt(s, f), opts); }
 
   /** Notes one after another. gap = seconds between note starts. */
   function playSeq(midis, gap, dur) {
+    stop();
     gap = gap || 0.55;
-    for (var i = 0; i < midis.length; i++) playNote(midis[i], { when: i * gap, dur: dur || Math.max(0.5, gap + 0.3) });
+    for (var i = 0; i < midis.length; i++) scheduleNote(midis[i], { when: i * gap, dur: dur || Math.max(0.5, gap + 0.3) });
     return midis.length * gap;
   }
 
   /** Notes together (an interval or chord). */
-  function playTogether(midis, dur) {
-    for (var i = 0; i < midis.length; i++) playNote(midis[i], { dur: dur || 2, vel: 0.7 });
+  function scheduleChord(midis, dur, when) {
+    for (var i = 0; i < midis.length; i++) scheduleNote(midis[i], { when: when, dur: dur || 2, vel: 0.7 });
   }
+  function playTogether(midis, dur) { stop(); scheduleChord(midis, dur, 0); }
 
   /**
    * Play a sound spec from a question/card. Spec shapes:
@@ -170,7 +211,7 @@
     else if (spec.kind === 'together') playTogether(spec.midis);
     else if (spec.kind === 'arp') {
       var t = playSeq(spec.midis, spec.gap || 0.4);
-      setTimeout(function () { playTogether(spec.midis, 1.8); }, t * 1000);
+      scheduleChord(spec.midis, 1.8, t);
     }
   }
 
@@ -204,6 +245,9 @@
     state: function () { return ctx ? ctx.state : 'none'; },
     /** For tests: the raw synthesized buffer for a MIDI note (tests/ checks its pitch). */
     _bufferFor: function (midi) { return ensure() ? bufferFor(midi) : null; },
+    _playback: function () { return { pending: pending !== null, notes: current ? current.notes.length : 0 }; },
+    stop: stop,
+    playLater: playLater,
     playNote: playNote,
     playPos: playPos,
     playSeq: playSeq,

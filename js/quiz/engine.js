@@ -26,26 +26,30 @@
         el('a', { class: 'btn', href: '#/level/' + levelId, text: 'Back' })));
       return;
     }
-    var S = { mode: mode, levelId: levelId, qs: questions, i: 0, score: 0, xp: 0, combo: 0, bestCombo: 0, wrong: [], done: false };
+    var S = { mode: mode, levelId: levelId, qs: questions, i: 0, score: 0, pairs: 0, xp: 0, combo: 0, bestCombo: 0, wrong: [], done: false };
 
     U.clear(root);
     var bar = el('div', { class: 'bar' });
+    var counter = el('span', { class: 'quiz-count' });
     var comboEl = el('div', { class: 'combo', 'aria-live': 'polite' });
     var top = el('header', { class: 'quiz-top' },
-      el('a', { class: 'icon-btn', href: '#/level/' + levelId, 'aria-label': 'Quit session', text: '✕' }),
-      el('div', { class: 'progress' }, bar), comboEl);
+      el('a', { class: 'icon-btn', href: mode === 'mix' ? '#/' : '#/level/' + levelId, 'aria-label': 'Quit session', text: '✕' }),
+      el('div', { class: 'progress' }, bar), counter, comboEl);
     var body = el('main', { class: 'quiz-body' });
     var feedback = el('section', { class: 'feedback', hidden: true, 'aria-live': 'polite' });
     var wrap = el('div', { class: 'quiz mode-' + mode }, top, body, feedback);
     root.appendChild(wrap);
 
-    function updateTop() {
-      bar.style.width = Math.round((S.i / S.qs.length) * 100) + '%';
+    function updateTop(answered) {
+      counter.textContent = (S.i + 1) + ' / ' + S.qs.length;
+      bar.style.width = Math.round(((S.i + (answered ? 1 : 0)) / S.qs.length) * 100) + '%';
       comboEl.textContent = S.combo >= 2 ? '🔥 x' + S.combo : '';
       comboEl.classList.toggle('hot', S.combo >= 5);
     }
 
     function show() {
+      FB.audio.stop();
+      window.scrollTo(0, 0);
       updateTop();
       feedback.hidden = true;
       U.clear(feedback);
@@ -60,9 +64,16 @@
           opts = opts || {};
           var credit = result === true ? 1 : result === false ? 0 : Math.max(0, Math.min(1, result));
           var correct = credit >= 0.999;
-          S.score += credit;
-          if (opts.items) opts.items.forEach(function (it) { FB.store.recordAnswer(it.id, it.correct, q.level); });
-          else FB.store.recordAnswer(q.id, correct, q.level);
+          if (opts.items) {
+            S.pairs += opts.items.length;
+            opts.items.forEach(function (it) {
+              if (it.correct) S.score++;
+              FB.store.recordAnswer(it.id, it.correct, q.level);
+            });
+          } else {
+            S.score += credit;
+            FB.store.recordAnswer(q.id, correct, q.level);
+          }
           if (correct) {
             S.combo++;
             S.bestCombo = Math.max(S.bestCombo, S.combo);
@@ -72,10 +83,12 @@
           } else {
             S.xp += Math.round(credit * 10);
             S.combo = 0;
-            S.wrong.push(q);
+            if (opts.missedPairs) {
+              opts.missedPairs.forEach(function (p) { S.wrong.push({ id: p.id, prompt: p.left, answer: p.right }); });
+            } else S.wrong.push(q);
             FB.audio.sfx.wrong();
           }
-          updateTop();
+          updateTop(true);
           showFeedback(opts.q || q, correct, credit, opts); // a mode may pass an adjusted copy (extra explanation)
         },
         rate: function (rating) {
@@ -109,13 +122,13 @@
       var row = el('div', { class: 'fb-row' });
       if (q.revealSound) {
         row.appendChild(el('button', { class: 'btn ghost', type: 'button', onclick: function () { FB.audio.play(q.revealSound); }, text: '🔊 Hear it' }));
-        setTimeout(function () { FB.audio.play(q.revealSound); }, 350);
+        FB.audio.playLater(q.revealSound, 350);
       }
       var nextBtn = el('button', { class: 'btn primary', type: 'button', onclick: next, text: S.i + 1 < S.qs.length ? 'Next →' : 'See results' });
       row.appendChild(nextBtn);
       feedback.appendChild(row);
       feedback.hidden = false;
-      setTimeout(function () { nextBtn.focus({ preventScroll: true }); feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 60);
+      setTimeout(function () { if (!nextBtn.isConnected) return; nextBtn.focus({ preventScroll: true }); feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 60);
     }
 
     function next() {
@@ -128,8 +141,10 @@
     function finish() {
       if (S.done) return; // finish only once, so results can't be scored twice
       S.done = true;
+      FB.audio.stop();
+      window.scrollTo(0, 0);
       FB.modes._common.bindKeys(null); // the last question's keyboard shortcuts must not fire on the results screen
-      var total = S.qs.length;
+      var total = S.pairs || S.qs.length;
       var acc = total ? S.score / total : 0;
       var L = FB.content.level(levelId);
       var streak = FB.store.touchStreak();
@@ -170,6 +185,8 @@
     var screen = el('div', { class: 'screen results' },
       el('div', { class: 'results-score' }, el('div', { class: 'ring', style: { '--pct': pct } }, el('span', { text: pct + '%' }))),
       el('h1', { text: big }), stars,
+      el('p', { class: 'muted result-count', text: r.score + ' of ' + r.total +
+        (r.mode === 'match' ? ' pairs right on the first try' : r.mode === 'flash' ? ' cards you knew' : ' correct') }),
       el('div', { class: 'stat-row' },
         stat('+' + r.xp, 'XP'), stat(String(r.bestCombo), 'Best combo'), stat(r.streak + (r.streak === 1 ? ' day' : ' days'), 'Streak')),
       r.unlocked ? el('div', { class: 'banner unlock', text: '🔓 Level ' + r.unlocked + ' unlocked: ' + FB.content.level(r.unlocked).name }) : null,
@@ -188,10 +205,12 @@
 
   function reviewList(wrong) {
     if (!wrong.length) return null;
-    var items = U.uniq(wrong, function (q) { return q.id; }).slice(0, 5).map(function (q) {
+    var items = wrong.map(function (q) {
       var label = q.type === 'flash' ? q.card.front : (q.prompt + (q.sub ? ' ' + q.sub : ''));
-      var ans = q.type === 'flash' ? q.card.short : q.type === 'match' ? 'Matching board' : q.answer;
-      return el('li', {}, el('span', { text: label }), el('strong', { text: ans }));
+      var ans = q.type === 'flash' ? q.card.short : q.answer;
+      return el('li', {}, el('span', { text: label }), el('strong', { text: ans }),
+        q.type === 'ear' ? el('button', { class: 'btn small replay-miss', type: 'button', text: '▶ Replay',
+          onclick: function () { FB.audio.play(q.sound); } }) : null);
     });
     return el('details', { class: 'review' }, el('summary', { text: 'Review ' + items.length + ' missed item' + (items.length === 1 ? '' : 's') }), el('ul', {}, items));
   }

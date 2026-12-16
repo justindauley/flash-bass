@@ -1,6 +1,6 @@
 /* Flash Bass - modes/matching.js
  * Question type 'match': tap a term, then its meaning (either order). 3-5 pairs per board.
- * Each wrong pairing costs 20% of the board's credit; each pair's own result is saved.
+ * Each first selection names the pair being attempted. A miss counts once for that pair.
  */
 (function () {
   'use strict';
@@ -8,10 +8,10 @@
 
   FB.modes.match = {
     render: function (q, mount, api) {
-      mount.appendChild(C.head({ prompt: q.prompt, sub: 'Tap one tile on each side.' }).node);
+      mount.appendChild(C.head({ prompt: q.prompt, sub: 'Pick a tile, then its match. First tries count.' }).node);
       var left = el('div', { class: 'match-col left' }), right = el('div', { class: 'match-col right' });
       mount.appendChild(el('div', { class: 'match-grid' }, left, right));
-      var missed = {}, mistakes = 0, matched = 0, sel = null;
+      var missed = {}, matched = 0, sel = null;
 
       function tile(pair, side) {
         var t = el('button', { class: 'tile', type: 'button', text: side === 'left' ? pair.left : pair.right,
@@ -39,18 +39,19 @@
           if (matched < q.pairs.length) FB.audio.sfx.correct();
           else finish();
         } else {
-          mistakes++;
-          missed[a.pair.id] = missed[pair.id] = true;
+          missed[a.pair.id] = true;
           [a.t, t].forEach(function (x) { x.classList.add('shake'); setTimeout(function () { x.classList.remove('shake'); }, 450); });
           FB.audio.sfx.wrong();
         }
       }
 
       function finish() {
-        var credit = Math.max(0, 1 - mistakes * 0.2);
-        api.answer(credit, {
-          items: q.pairs.map(function (p) { return { id: p.id, correct: !missed[p.id] }; }),
-          q: Object.assign({}, q, { explain: mistakes ? mistakes + ' wrong pairing' + (mistakes === 1 ? '' : 's') + '. Missed items will come back sooner.' : 'Perfect board!' })
+        var items = q.pairs.map(function (p) { return { id: p.id, correct: !missed[p.id] }; });
+        var misses = q.pairs.filter(function (p) { return missed[p.id]; });
+        var count = items.length - misses.length;
+        api.answer(count / items.length, {
+          items: items, missedPairs: misses,
+          q: Object.assign({}, q, { explain: count + ' of ' + items.length + ' pairs on your first try.' })
         });
       }
 

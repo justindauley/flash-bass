@@ -101,6 +101,7 @@
         var res = giveUp ? false : check(q, v);
         var ok = res === 'exact' || res === 'typo';
         input.disabled = true; submit.disabled = true;
+        Array.prototype.forEach.call(mount.querySelectorAll('.pad-key, .fill-extra button'), function (b) { b.disabled = true; });
         form.classList.add(ok ? 'right' : 'wrong');
         var shown = q;
         if (res === 'typo') shown = Object.assign({}, q, { explain: 'Watch the spelling: ' + q.accept[0] + '. ' + (q.explain || '') });

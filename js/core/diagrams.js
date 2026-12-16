@@ -250,6 +250,20 @@
     }
     var wrap = FB.util.el('div', { class: 'visual visual-' + spec.type + (spec.small ? ' small' : '') });
     wrap.appendChild(node);
+    if (spec.type === 'bass' && PARTS[spec.part]) {
+      // Keep the whole instrument for orientation and enlarge the same part below it.
+      var p = PARTS[spec.part], detail = node.cloneNode(true);
+      var width = ['neck', 'strings', 'body', 'fretboard'].indexOf(spec.part) >= 0 ? 306 : 202;
+      var height = width * 0.38;
+      var x = FB.util.clamp(p.x - width / 2, 0, 640 - width);
+      var y = FB.util.clamp(p.y - height / 2, 0, 220 - height);
+      detail.setAttribute('viewBox', [x, y, width, height].join(' '));
+      detail.classList.add('bass-detail');
+      detail.setAttribute('aria-hidden', 'true');
+      var label = detail.querySelector('.bp-label');
+      if (label) label.remove();
+      wrap.appendChild(detail);
+    }
     return wrap;
   }
 

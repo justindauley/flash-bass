@@ -34,7 +34,7 @@
   }
 
   // ---- Fretboard -----------------------------------------------------------
-  var FW = 64, SG = 40, LABEL_W = 30, OPEN_W = 46, PAD_TOP = 30, PAD_BOTTOM = 34;
+  var FW = 64, LABEL_W = 30, OPEN_W = 46, PAD_TOP = 30, PAD_BOTTOM = 34;
   var STRING_WIDTHS = [4.2, 3.3, 2.5, 1.8]; // E A D G
   var INLAYS = [3, 5, 7, 9, 15, 17, 19, 21];
 
@@ -50,6 +50,8 @@
   function fretboard(opts) {
     opts = opts || {};
     var lo = opts.lo || 0, hi = Math.max(opts.hi || 5, 1);
+    // Extra space between strings keeps the invisible touch cells finger-sized.
+    var SG = opts.onTap ? 56 : 40;
     var first = Math.max(1, lo);
     var nFrets = hi - first + 1;
     var x0 = LABEL_W + (lo === 0 ? OPEN_W : 0);
@@ -60,6 +62,7 @@
     function yOf(str) { return PAD_TOP + (3 - str) * SG; }
 
     var root = svgRoot(w, h, 'fretboard' + (opts.onTap ? ' tappable' : ''), 'Bass fretboard');
+    if (opts.onTap) root.style.minWidth = Math.ceil(w * 44 / SG) + 'px';
     var top = PAD_TOP - SG / 2 + 4, bottom = PAD_TOP + 3 * SG + SG / 2 - 4;
 
     // Wood
@@ -141,9 +144,9 @@
       var taps = s('g', { class: 'fb-taps' });
       for (st = 0; st < 4; st++) for (f = lo; f <= hi; f++) {
         (function (ss, ff) {
-          var cx = xOf(ff), cw = ff === 0 ? OPEN_W : FW;
+          var cw = ff === 0 ? LABEL_W + OPEN_W : FW;
           taps.appendChild(s('rect', {
-            x: cx - cw / 2, y: yOf(ss) - SG / 2, width: cw, height: SG, class: 'fb-tap',
+            x: ff === 0 ? 0 : xOf(ff) - cw / 2, y: yOf(ss) - SG / 2, width: cw, height: SG, class: 'fb-tap',
             'data-s': ss, 'data-f': ff,
             onclick: function () { opts.onTap(ss, ff); }
           }));
@@ -168,7 +171,7 @@
     for (var i = 0; i < 4; i++) {
       var y = top + i * lg;
       root.appendChild(s('line', { x1: left - 4, y1: y, x2: w - 8, y2: y, class: 'tab-line' }));
-      root.appendChild(s('text', { x: left - 12, y: y + 5, 'text-anchor': 'middle', class: 'tab-slabel', text: FB.theory.STRINGS[3 - i].name }));
+      if (opts.stringLabels !== false) root.appendChild(s('text', { x: left - 12, y: y + 5, 'text-anchor': 'middle', class: 'tab-slabel', text: FB.theory.STRINGS[3 - i].name }));
     }
     root.appendChild(s('line', { x1: left - 4, y1: top, x2: left - 4, y2: top + 3 * lg, class: 'tab-bar' }));
     root.appendChild(s('line', { x1: w - 8, y1: top, x2: w - 8, y2: top + 3 * lg, class: 'tab-bar' }));

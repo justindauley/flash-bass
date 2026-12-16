@@ -17,6 +17,7 @@
   var nav = document.getElementById('nav');
 
   function route() {
+    FB.audio.stop();
     var hash = (location.hash || '#/').replace(/\?.*$/, '');
     var parts = hash.replace(/^#\/?/, '').split('/');
     var name = parts[0] || 'home';

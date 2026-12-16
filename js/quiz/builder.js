@@ -26,32 +26,39 @@
 
   // ---- Authored card -> question -------------------------------------------
   function mcFromCard(card) {
+    // Authored questions stand on their own. Labelled examples belong in feedback.
+    var reveal = card.deck === 'parts' && card.visual
+      ? Object.assign({}, card.visual, { showLabel: true }) : card.visual;
     if (card.kind === 'qa') {
       var wrong = card.wrong && card.wrong.length >= 3 ? card.wrong
         : FB.content.cards.filter(function (c) { return c.deck === card.deck && c.kind === 'qa' && c.id !== card.id; }).map(function (c) { return c.short; });
       return {
         id: card.id, type: 'mc', level: card.level, prompt: card.front,
-        visual: card.visual, choices: U.shuffle(U.pickN(wrong, 3).concat([card.short])), answer: card.short,
+        revealVisual: reveal, choices: U.shuffle(U.pickN(wrong, 3).concat([card.short])), answer: card.short,
         explain: card.back, tip: card.tip, revealSound: card.sound
       };
     }
     // Term card: ask either "which term means X?" or "what does TERM mean?"
-    var peers = FB.content.cards.filter(function (c) { return c.kind === 'term' && c.deck === card.deck && c.id !== card.id; });
-    if (peers.length < 3) peers = FB.content.cards.filter(function (c) { return c.kind === 'term' && c.id !== card.id; });
+    function fairPeer(c) {
+      if (c.kind !== 'term' || c.id === card.id || c.short === card.short) return false;
+      // The broader definition can describe the narrower term too.
+      return !((card.id === 'th-chord' && c.id === 'th-triad') ||
+        (card.id === 'th-triad' && c.id === 'th-chord'));
+    }
+    var peers = FB.content.cards.filter(function (c) { return fairPeer(c) && c.deck === card.deck && c.level <= card.level; });
+    if (peers.length < 3) peers = FB.content.cards.filter(function (c) { return fairPeer(c) && c.level <= card.level; });
     var others = U.pickN(peers, 3);
-    var hideVisual = card.deck === 'parts'; // the highlighted part would give the answer away
     if (Math.random() < 0.5) {
       return {
-        id: card.id, type: 'mc', level: card.level, prompt: 'Which term means:', sub: '“' + card.short + '”',
-        visual: hideVisual ? null : card.visual, choices: U.shuffle(others.map(function (c) { return c.front; }).concat([card.front])),
-        answer: card.front, explain: card.back, tip: card.tip, revealVisual: hideVisual ? card.visual : null, revealSound: card.sound
+        id: card.id, type: 'mc', level: card.level, prompt: 'Which term fits best?', sub: '“' + card.short + '”',
+        choices: U.shuffle(others.map(function (c) { return c.front; }).concat([card.front])),
+        answer: card.front, explain: card.back, tip: card.tip, revealVisual: reveal, revealSound: card.sound
       };
     }
     return {
-      id: card.id, type: 'mc', level: card.level, prompt: 'What does “' + card.front + '” mean?',
-      visual: hideVisual ? null : card.visual,
+      id: card.id, type: 'mc', level: card.level, prompt: 'What best describes “' + card.front + '”?',
       choices: U.shuffle(others.map(function (c) { return c.short; }).concat([card.short])),
-      answer: card.short, explain: card.back, tip: card.tip, revealVisual: hideVisual ? card.visual : null, revealSound: card.sound
+      answer: card.short, explain: card.back, tip: card.tip, revealVisual: reveal, revealSound: card.sound
     };
   }
 

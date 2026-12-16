@@ -361,6 +361,120 @@
     }
   });
 
+  section('sound: replace autoplay and stop old notes', function () {
+    var a = FB.audio, G = FB.gen.GENERATORS, L = FB.content.level(1);
+    var mount = document.createElement('div');
+    document.body.appendChild(mount);
+    try {
+      a.playLater(G.earOpenString(L).sound, 400);
+      ok(a._playback().pending, 'automatic example queued');
+      a.stop();
+      ok(!a._playback().pending, 'leaving cancels autoplay');
+      if (!a.isOn() || !(window.AudioContext || window.webkitAudioContext)) return;
+      var q = G.earOpenString(L);
+      FB.modes.ear.render(q, mount, { play: a.play, answer: function () {} });
+      ok(a._playback().pending, 'ear question queues one example');
+      mount.querySelector('.ear-row .ghost').click();
+      eq(a._playback(), { pending: false, notes: q.reference.midis.length }, 'reference replaces autoplay');
+      mount.querySelector('.play-big').click();
+      eq(a._playback().notes, 1, 'Listen interrupts the reference');
+      var arp = G.earMajorMinor(FB.content.level(5)).sound;
+      a.play(arp);
+      eq(a._playback().notes, 2 * arp.midis.length, 'arpeggio and chord scheduled together');
+      mount.querySelector('.choice').click();
+      eq(a._playback(), { pending: false, notes: 0 }, 'answer stops all scheduled notes');
+    } finally {
+      a.stop();
+      mount.remove();
+      FB.modes._common.bindKeys(null);
+    }
+  });
+
+  section('tap: one example in feedback', function () {
+    var G = FB.gen.GENERATORS, mount = document.createElement('div');
+    var q = G.tapFifth(FB.content.level(4));
+    FB.modes.tap.render(q, mount, { answer: function (right, opts) {
+      eq(right, false, 'tapping the root misses the fifth');
+      eq(opts.q.revealSound, q.revealSound, 'keep only the interval example');
+    } });
+    mount.querySelector('.fb-tap[data-s="' + q.dots[0].s + '"][data-f="' + q.dots[0].f + '"]').dispatchEvent(new Event('click'));
+    q = G.tapOpenString(FB.content.level(1));
+    FB.modes.tap.render(q, FB.util.clear(mount), { answer: function (right, opts) {
+      eq(opts.q.revealSound, { kind: 'pos', s: q.targets[0].s, f: 0 }, 'one open string example');
+    } });
+    mount.querySelector('.fb-tap[data-f="1"]').dispatchEvent(new Event('click'));
+  });
+
+  section('flash: flip first, then swipe to rate', function () {
+    if (!window.PointerEvent) return;
+    var c = FB.content.cards.filter(function (x) { return x.id === 'basic-tuning'; })[0];
+    function swipe(card, dx, dy) {
+      function pointer(type, x, y) {
+        card.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'touch',
+          isPrimary: true, button: 0, clientX: x, clientY: y }));
+      }
+      pointer('pointerdown', 130, 180);
+      pointer('pointerup', 130 + dx, 180 + dy);
+      card.click(); // Some browsers send a click after the swipe.
+    }
+    try {
+      [-100, 100].forEach(function (dx) {
+        var mount = document.createElement('div'), ratings = [];
+        FB.modes.flash.render({ card: c }, mount, { rate: function (r) { ratings.push(r); } });
+        var card = mount.querySelector('.flashcard');
+        swipe(card, 55, 100);
+        ok(!card.classList.contains('flipped'), 'vertical scroll does not flip');
+        swipe(card, dx, 5);
+        ok(card.classList.contains('flipped') && !ratings.length, 'front swipe just flips');
+        ok(FB.audio._playback().pending, 'answer sound queued');
+        card.click();
+        ok(!FB.audio._playback().pending && mount.querySelector('.rate-row').hidden, 'turning back cancels audio');
+        mount.querySelector('.flash-actions .primary').click();
+        swipe(card, dx, 5);
+        eq(ratings, [dx < 0 ? 'again' : 'good'], 'answer swipe rates once');
+      });
+    } finally {
+      FB.audio.stop();
+      FB.modes._common.bindKeys(null);
+    }
+  });
+
+  section('v1.2: no picture giveaways or overlapping terms', function () {
+    FB.content.cards.forEach(function (c) {
+      var q = FB.gen.mcFromCard(c);
+      if (c.visual) ok(!q.visual && q.revealVisual, c.id + ' keeps diagrams for feedback');
+      eq(new Set(q.choices).size, 4, c.id + ' four distinct options');
+    });
+    var chord = FB.content.cards.filter(function (c) { return c.id === 'th-chord'; })[0];
+    var triad = FB.content.cards.filter(function (c) { return c.id === 'th-triad'; })[0];
+    for (var i = 0; i < 50; i++) {
+      var options = FB.gen.mcFromCard(triad).choices;
+      ok(!options.includes(chord.front) && !options.includes(chord.short), 'triad has no broad chord alternative');
+    }
+    var part = FB.gen.GENERATORS.partSpot(FB.content.level(1));
+    var pic = FB.visual.render(part.visual);
+    ok(pic.querySelector('.bass-detail') && !pic.querySelector('.bp-label'), 'unlabelled close-up');
+    var rect = FB.svg.fretboard({ lo: 0, hi: 4, onTap: function () {} }).querySelector('.fb-tap');
+    eq(rect.getAttribute('x'), '0', 'open target includes letter');
+    ok(!FB.svg.tab([{ s: 0, f: 2 }], { stringLabels: false }).querySelector('.tab-slabel'), 'tab hides string names');
+  });
+
+  section('v1.2: matching scores the first try for each pair', function () {
+    var mount = document.createElement('div'), outcome;
+    var q = FB.gen.build('match', 1)[0];
+    FB.modes.match.render(q, mount, { answer: function (score, opts) { outcome = { score: score, opts: opts }; } });
+    function tapPair(left, right) {
+      Array.from(mount.querySelectorAll('.left button')).find(function (b) { return b.textContent === left.left; }).click();
+      Array.from(mount.querySelectorAll('.right button')).find(function (b) { return b.textContent === right.right; }).click();
+    }
+    tapPair(q.pairs[0], q.pairs[1]);
+    tapPair(q.pairs[0], q.pairs[2]);
+    q.pairs.forEach(function (p) { tapPair(p, p); });
+    eq(outcome.opts.missedPairs, [q.pairs[0]], 'two retries on one item count once');
+    eq(outcome.score, outcome.opts.items.filter(function (it) { return it.correct; }).length / q.pairs.length,
+      'session and saved results agree');
+  });
+
   // ---------------- Render smoke test ----------------
   section('modes: every question type renders without errors', function () {
     var api = { answer: function () {}, rate: function () {}, play: function () {} };
