@@ -210,7 +210,8 @@
       back: 'Pluck a note and keep pressure while you glide your finger up or down the string to another fret. Shown as / or \\ in tab.' },
     { id: 'tech-ghost', level: 5, deck: 'technique', kind: 'term', front: 'Muted ghost note (x)',
       short: 'Muted, percussive "thud" note',
-      back: 'Rest several fretting fingers lightly across a string and pluck. Listen for a soft thud with no clear pitch. Tab marks it x. Players also call this a dead or ghost note.' },
+      back: 'Rest several fretting fingers lightly across a string and pluck. Listen for a soft thud with no clear pitch. Tab marks it x. Players also call this a dead or ghost note.',
+      visual: { type: 'fret-hand', contact: 'mute', lo: 4, hi: 8, fingers: [{ s: 1, f: 5, n: 1 }, { s: 1, f: 6, n: 2 }, { s: 1, f: 7, n: 3 }] } },
     { id: 'tech-slap', level: 5, deck: 'technique', kind: 'term', front: 'Slap',
       short: 'Bouncing the thumb off a string',
       back: 'Strike the string with the bony side of your thumb near the end of the neck and let it bounce off. A bright, percussive funk sound.',
@@ -224,6 +225,7 @@
       back: 'While holding a fretted note, rock or shake the string slightly to make the pitch waver. Adds expression to long notes.' },
     { id: 'tech-harmonic', level: 5, deck: 'technique', kind: 'term', front: 'Harmonic',
       short: 'Bell-like tone from a light touch',
-      back: 'Lightly touch one string with a single fingertip directly over the 12th fret wire. Pluck, then lift the fingertip away. Let the chime ring an octave above the open string.' }
+      back: 'Lightly touch one string with a single fingertip directly over the 12th fret wire. Pluck, then lift the fingertip away. Let the chime ring an octave above the open string.',
+      visual: { type: 'fret-hand', contact: 'harmonic', lo: 10, hi: 14, fingers: [{ s: 1, f: 12, n: 1 }] } }
   ]);
 })();

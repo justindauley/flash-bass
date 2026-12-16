@@ -3,7 +3,7 @@
  * IMPORTANT: when you add, rename or remove a file, update FILES below AND bump CACHE,
  * or phones will keep the old version. See docs/ARCHITECTURE.md.
  */
-var CACHE = 'flashbass-v1.2.0';
+var CACHE = 'flashbass-v1.2.0-r2';
 var FILES = [
   './', './index.html', './manifest.webmanifest', './css/styles.css', './assets/icon.svg', './assets/icon-180.png',
   './js/core/util.js', './js/core/theory.js', './js/core/storage.js', './js/core/audio.js', './js/core/svg.js', './js/core/diagrams.js', './js/core/art.js',

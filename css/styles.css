@@ -241,6 +241,7 @@ a.level-node:active, .daily:active, .mode-tile:active, .test-tile:active { trans
 .fb-dot.bad circle { fill: var(--bad); animation: pop 0.3s ease; transform-box: fill-box; transform-origin: center; }
 .fb-dot.hint circle { fill: var(--info); }
 .fb-dot.finger circle { fill: var(--accent2); stroke: #3a2a00; }
+.fb-dot.light circle { fill: var(--info); stroke: #184440; stroke-dasharray: 4 2; }
 .fb-dot.finger text { fill: #2a1d00; }
 .fb-tap { touch-action: manipulation; fill: transparent; cursor: pointer; }
 .tappable .fb-tap:hover { fill: rgba(255, 255, 255, 0.08); }

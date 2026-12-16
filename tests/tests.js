@@ -588,6 +588,35 @@
     } finally { FB.store.setSetting('unlockAll', unlock); }
   });
 
+  section('Fretting, muting and harmonics use different contact points', function () {
+    function example(id) {
+      var card = FB.content.cards.filter(function (c) { return c.id === id; })[0];
+      return FB.visual.render(card.visual).querySelector('svg');
+    }
+    var muted = example('tech-ghost'), harmonic = example('tech-harmonic'), normal = example('tech-behind-fret');
+    eq(muted.querySelectorAll('.fb-dot.light').length, 3, 'three fingers mute one string');
+    eq(+harmonic.querySelector('.fb-dot.light circle').getAttribute('cx'), harmonic.layout.x(12) + harmonic.layout.fw / 2, 'touch directly over wire 12');
+    eq(+normal.querySelector('.fb-dot.finger circle').getAttribute('cx'), normal.layout.x(3) + normal.layout.fw / 2 - 16, 'fretted fingertip behind the wire');
+  });
+
+  section('Keep ear practice from older versions as history', function () {
+    var key = 'flashbass.v1', db = FB.testStorage, original = db.getItem(key);
+    try {
+      FB.store.recordAnswer('gen-eariv-7', true, 4);
+      var old = JSON.parse(db.getItem(key)), item = FB.gen.GENERATORS.earInterval(FB.content.level(4));
+      FB.store._refresh();
+      eq(FB.store.seen(item.id), 0, 'a new note pair has no invented scores');
+      FB.store.recordAnswer(item.id, false, 4);
+      var saved = JSON.parse(db.getItem(key));
+      eq(saved.items['gen-eariv-7'], old.items['gen-eariv-7'], 'previous interval scores remain intact');
+      eq(saved.items[item.id].seen, 1, 'first attempt stored separately');
+      eq(saved.stats.answered, old.stats.answered + 1, 'no duplicate history in totals');
+    } finally {
+      if (original === null) db.removeItem(key); else db.setItem(key, original);
+      FB.store._refresh();
+    }
+  });
+
   // ---------------- Render smoke test ----------------
   section('modes: every question type renders without errors', function () {
     var api = { answer: function () {}, rate: function () {}, play: function () {} };
