@@ -31,10 +31,10 @@
     {
       id: 2, name: 'Finding Notes', icon: '🧭', color: '#ffc53d',
       tagline: 'Read tab, name notes on frets 0-5',
-      learn: ['The musical alphabet, sharps and flats', 'Half steps and whole steps', 'Notes on frets 0 to 5', 'Reading bass tab', 'One finger per fret'],
+      learn: ['The musical alphabet, sharps and flats', 'Half steps and whole steps', 'Notes on frets 0 to 5', 'Reading a line of bass tab', 'One finger per fret'],
       frets: [0, 5], view: [0, 5],
       gen: {
-        mc: ['noteAtFret', 'tabRead', 'stepSize', 'nextNote'],
+        mc: ['noteAtFret', 'tabRead', 'tabPosition', 'stepSize', 'nextNote'],
         fill: ['noteFill', 'alphabetFill'],
         tap: ['tapNoteOnString', 'tapAnyNote'],
         ear: ['earHigherLower', 'earSameDifferent']
@@ -44,11 +44,11 @@
     {
       id: 3, name: 'Groove Basics', icon: '🥁', color: '#73d13d',
       tagline: 'Rhythm, octaves and the whole neck to fret 12',
-      learn: ['Beats, measures, 4/4 time and BPM', 'Note lengths: whole to sixteenth', 'Notes up to fret 12', 'The octave shape', 'Muting and clean playing'],
+      learn: ['Beats, measures, 4/4 time and BPM', 'Counting notes, rests and offbeats', 'Notes up to fret 12', 'Root notes and octave shapes', 'Muting and clean playing'],
       frets: [0, 12], view: [0, 12],
       gen: {
-        mc: ['noteAtFret', 'octaveShape', 'tabRead'],
-        fill: ['noteFill'],
+        mc: ['noteAtFret', 'octaveShape', 'tabRead', 'rhythmCount'],
+        fill: ['noteFill', 'rhythmFill'],
         tap: ['tapNoteOnString', 'tapOctave'],
         ear: ['earOctave', 'earHigherLower']
       },
@@ -57,11 +57,11 @@
     {
       id: 4, name: 'Shapes & Scales', icon: '🔷', color: '#36cfc9',
       tagline: 'Intervals, scales and the root-fifth groove',
-      learn: ['Intervals: 4ths, 5ths, octaves', 'The major scale (W W H W W W H)', 'The minor pentatonic scale', 'Root-fifth-octave patterns', 'Hammer-ons, pull-offs, slides'],
+      learn: ['Thirds, fourths, fifths and octaves', 'The major scale (W W H W W W H)', 'Minor pentatonic and flat degrees', 'Root-fifth-octave patterns', 'Hammer-ons, pull-offs, slides'],
       frets: [0, 12], view: [0, 12],
       gen: {
         mc: ['intervalShape', 'scaleDegree', 'scaleMissing'],
-        fill: ['scaleFill'],
+        fill: ['scaleFill', 'intervalFill'],
         tap: ['tapFifth', 'tapOctave', 'tapFourth'],
         ear: ['earInterval']
       },
@@ -70,11 +70,11 @@
     {
       id: 5, name: 'Chords & Legends', icon: '👑', color: '#b37feb',
       tagline: 'Arpeggios, progressions and bass heroes',
-      learn: ['Major, minor and 7th chord tones', 'Arpeggios', 'I-IV-V progressions and the 12-bar blues', 'Slap, pop, ghost notes', 'Bass history and legends'],
+      learn: ['Triads, maj7, 7 and m7 chords', 'Arpeggios', 'I-IV-V progressions and the 12-bar blues', 'Slap, pop, ghost notes', 'Bass history and legends'],
       frets: [0, 12], view: [0, 12],
       gen: {
         mc: ['chordTone', 'chordFromNotes', 'progressionChord'],
-        fill: ['chordFill'],
+        fill: ['chordFill', 'seventhFill'],
         tap: ['tapChordTone'],
         ear: ['earMajorMinor', 'earInterval']
       },

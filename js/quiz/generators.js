@@ -10,16 +10,22 @@
   'use strict';
   var FB = window.FB, T = FB.theory, U = FB.util;
   var STR = T.STRINGS;
+  var OPEN_NAMES = STR.map(function (s) { return s.name; });
+  var OPEN_MIDIS = STR.map(function (s) { return s.midi; });
 
   function strName(s) { return STR[s].name + ' string'; }
   function fretText(f) { return f === 0 ? 'open' : 'fret ' + f; }
 
   /** Random fretboard spot in L.frets. Level 3+ leans toward frets 5-12 (new material). */
-  function randPos(L) {
-    var lo = L.frets[0], hi = L.frets[1];
+  function randPos(L, minFret) {
+    var lo = Math.max(L.frets[0], minFret || 0), hi = L.frets[1];
     if (L.id >= 3 && Math.random() < 0.65) lo = Math.max(lo, 5);
     return { s: U.randInt(0, 3), f: U.randInt(lo, hi) };
   }
+
+  // A Level 3 tap is always fretted. Hide the open column instead of rejecting a
+  // musically valid open string on a visible board (e.g. open G vs D fret 5).
+  function tapView(L) { return L.id === 3 ? [Math.max(1, L.view[0]), L.view[1]] : L.view; }
 
   /** 4 note-label choices (e.g. "C", "C♯/D♭") including the correct pitch class. */
   function noteChoices(correctPc, n) {
@@ -58,7 +64,13 @@
     return spec;
   }
 
-  function q(base) { base.level = base.level || 0; return base; }
+  function q(base) {
+    // Distinguish both the task and the exact sequence. Open strings already have
+    // their own per-string id, so their existing records still apply.
+    if (base.type === 'ear' && base.sound.midis) base.id += '-' + base.sound.midis.join('-');
+    base.level = base.level || 0;
+    return base;
+  }
 
   var G = {
     // ---------------- Level 1 ----------------
@@ -75,7 +87,8 @@
     openStringName: function (L) {
       var s = U.randInt(0, 3);
       return q({ id: 'gen-open-' + s, type: 'mc', level: L.id, prompt: 'Which open string is marked?',
-        visual: board(L, [{ s: s, f: 0, label: '?', cls: 'root' }]), choices: ['E', 'A', 'D', 'G'],
+        visual: board(L, [{ s: s, f: 0, label: '?', cls: 'root' }], { stringLabels: false }), choices: OPEN_NAMES.slice(),
+        revealDots: [{ s: s, f: 0, label: STR[s].name, cls: 'good' }],
         answer: STR[s].name, revealSound: { kind: 'pos', s: s, f: 0 },
         explain: 'From the bottom (thickest) line up: E, A, D, G. This is the ' + strName(s) + ', the ' + STR[s].gauge + ' string.' });
     },
@@ -87,12 +100,12 @@
       var t = thinner ? s + 1 : s - 1;
       return q({ id: 'gen-order-' + s + (thinner ? 'up' : 'down'), type: 'mc', level: L.id,
         prompt: 'Which string is right next to the ' + strName(s) + ', on the ' + (thinner ? 'thinner' : 'thicker') + ' side?',
-        choices: ['E', 'A', 'D', 'G'], answer: STR[t].name,
+        choices: OPEN_NAMES.slice(), answer: STR[t].name,
         explain: 'Thickest to thinnest: E, A, D, G. Next to ' + STR[s].name + ' on the ' + (thinner ? 'thinner' : 'thicker') + ' side is ' + STR[t].name + '.' });
     },
 
     openStringFill: function (L) {
-      var i = U.randInt(0, 3), names = ['E', 'A', 'D', 'G'];
+      var i = U.randInt(0, 3), names = OPEN_NAMES;
       var shown = names.map(function (n, k) { return k === i ? '___' : n; }).join(', ');
       return q({ id: 'gen-tuningfill-' + i, type: 'fill', level: L.id,
         prompt: 'Standard tuning, thickest to thinnest: ' + shown, accept: [names[i]], answerType: 'note',
@@ -110,14 +123,14 @@
       var s = U.randInt(0, 3);
       return q({ id: 'gen-earopen-' + s, type: 'ear', level: L.id, prompt: 'Which open string is this?',
         sub: 'Tip: tap "Reference" to hear E A D G first.', sound: { kind: 'pos', s: s, f: 0 },
-        reference: { kind: 'seq', midis: [28, 33, 38, 43], gap: 0.6, label: 'E A D G' },
-        choices: ['E', 'A', 'D', 'G'], answer: STR[s].name,
+        reference: { kind: 'seq', midis: OPEN_MIDIS.slice(), gap: 0.6, label: OPEN_NAMES.join(' ') },
+        choices: OPEN_NAMES.slice(), answer: STR[s].name,
         explain: 'That was the open ' + strName(s) + '.' });
     },
 
     earHighLowString: function (L) {
       var pair = U.pickN([0, 1, 2, 3], 2);
-      var hiFirst = pair[0] > pair[1];
+      var hiFirst = STR[pair[0]].midi > STR[pair[1]].midi;
       return q({ id: 'gen-earhl-strings', type: 'ear', level: L.id, prompt: 'Two open strings. Which one was higher?',
         sound: { kind: 'seq', midis: [STR[pair[0]].midi, STR[pair[1]].midi], gap: 0.8 },
         choices: ['First', 'Second'], answer: hiFirst ? 'First' : 'Second',
@@ -128,7 +141,8 @@
     noteAtFret: function (L) {
       var p = randPos(L), m = T.midiAt(p.s, p.f), pc = T.mod12(m);
       return q({ id: 'gen-note-' + p.s + '-' + p.f, type: 'mc', level: L.id, prompt: 'What note is this?',
-        sub: strName(p.s) + ', ' + fretText(p.f), visual: board(L, [{ s: p.s, f: p.f, label: '?', cls: 'root' }]),
+        sub: p.f ? strName(p.s) + ', ' + fretText(p.f) : 'Open string',
+        visual: board(L, [{ s: p.s, f: p.f, label: '?', cls: 'root' }], { stringLabels: p.f !== 0 }),
         choices: noteChoices(pc), answer: T.labelOf(pc), revealSound: { kind: 'pos', s: p.s, f: p.f },
         explain: 'Count up from the open ' + STR[p.s].name + ', one half step per fret: ' + strName(p.s) + ' ' + fretText(p.f) + ' is ' + T.labelOf(pc) + '.' });
     },
@@ -136,9 +150,26 @@
     tabRead: function (L) {
       var p = randPos(L), pc = T.mod12(T.midiAt(p.s, p.f));
       return q({ id: 'gen-tab-' + p.s + '-' + p.f, type: 'mc', level: L.id, prompt: 'What note does this tab show?',
-        visual: { type: 'tab', notes: [{ s: p.s, f: p.f }] }, choices: noteChoices(pc), answer: T.labelOf(pc),
+        visual: { type: 'tab', notes: [{ s: p.s, f: p.f }], stringLabels: p.f !== 0 }, choices: noteChoices(pc), answer: T.labelOf(pc),
         revealSound: { kind: 'pos', s: p.s, f: p.f },
         explain: 'The number ' + p.f + ' is on the ' + STR[p.s].name + ' line, so play ' + strName(p.s) + ' ' + fretText(p.f) + ': ' + T.labelOf(pc) + '.' });
+    },
+
+    tabPosition: function (L) {
+      var strings = U.pickN([0, 1, 2, 3], 3), frets = U.pickN([0, 1, 2, 3, 4, 5], 3);
+      var notes = strings.map(function (s, i) { return { s: s, f: frets[i] }; });
+      var index = U.randInt(0, notes.length - 1), target = notes[index];
+      function spot(n) { return strName(n.s) + ', ' + fretText(n.f); }
+      // Test both the line and the number. Neither clue alone picks a unique choice.
+      var other = U.pick(notes.filter(function (n) { return n !== target; }));
+      var choices = [spot(target), spot(other), spot({ s: target.s, f: other.f }), spot({ s: other.s, f: target.f })];
+      return q({ id: 'gen-tabpos-' + index + '-' + target.s + '-' + target.f, type: 'mc', level: L.id,
+        prompt: 'Where do you play the ' + U.ordinal(index + 1) + ' note in this tab?',
+        visual: { type: 'tab', notes: notes, stringLabels: false }, choices: U.shuffle(choices), answer: spot(target),
+        revealVisual: { type: 'tab', notes: notes },
+        revealSound: { kind: 'seq', midis: notes.map(function (n) { return T.midiAt(n.s, n.f); }), gap: 0.65 },
+        explain: 'Read left to right. The ' + U.ordinal(index + 1) + ' number is ' + target.f + ' on the ' +
+          STR[target.s].name + ' line. ' + (target.f ? 'Press fret ' + target.f + '.' : 'Zero means play the open string.') });
     },
 
     stepSize: function (L) {
@@ -163,8 +194,8 @@
     noteFill: function (L) {
       var p = randPos(L), pc = T.mod12(T.midiAt(p.s, p.f));
       return q({ id: 'gen-note-' + p.s + '-' + p.f, type: 'fill', level: L.id,
-        prompt: strName(p.s) + ', ' + fretText(p.f) + ' is the note ___.',
-        visual: board(L, [{ s: p.s, f: p.f, label: '?', cls: 'root' }]),
+        prompt: p.f ? strName(p.s) + ', ' + fretText(p.f) + ' is the note ___.' : 'The marked open string plays the note ___.',
+        visual: board(L, [{ s: p.s, f: p.f, label: '?', cls: 'root' }], { stringLabels: p.f !== 0 }),
         accept: [T.nameOf(pc), T.nameOf(pc, 'flat')], answerType: 'note', answer: T.labelOf(pc),
         revealSound: { kind: 'pos', s: p.s, f: p.f },
         explain: strName(p.s) + ' ' + fretText(p.f) + ' = ' + T.labelOf(pc) + '. Type sharps with # (F#) and flats with b (Bb).' });
@@ -181,12 +212,13 @@
     },
 
     tapNoteOnString: function (L) {
+      var view = tapView(L);
       for (var tries = 0; tries < 20; tries++) {
-        var p = randPos(L), pc = T.mod12(T.midiAt(p.s, p.f));
-        var targets = T.positions(pc, L.view[0], L.view[1]).filter(function (x) { return x.s === p.s; });
+        var p = randPos(L, view[0]), pc = T.mod12(T.midiAt(p.s, p.f));
+        var targets = T.positions(pc, view[0], view[1]).filter(function (x) { return x.s === p.s; });
         if (targets.length) {
           return q({ id: 'gen-tapnote-' + p.s + '-' + pc, type: 'tap', level: L.id,
-            prompt: 'Tap ' + T.labelOf(pc) + ' on the ' + strName(p.s), view: L.view, highlightString: p.s,
+            prompt: 'Tap ' + T.labelOf(pc) + ' on the ' + strName(p.s), view: view, highlightString: p.s,
             targets: targets, answer: T.labelOf(pc),
             explain: T.labelOf(pc) + ' on the ' + strName(p.s) + ' is at ' + targets.map(function (t) { return fretText(t.f); }).join(' and ') + '.' });
         }
@@ -195,17 +227,18 @@
     },
 
     tapAnyNote: function (L) {
-      var pc = U.randInt(0, 11);
-      var targets = T.positions(pc, L.view[0], L.view[1]);
+      var view = tapView(L), pc = U.randInt(0, 11);
+      var targets = T.positions(pc, view[0], view[1]);
       if (!targets.length) return null;
       return q({ id: 'gen-tapany-' + pc, type: 'tap', level: L.id,
-        prompt: 'Find a ' + T.labelOf(pc) + ' anywhere', sub: 'Frets ' + L.view[0] + ' to ' + L.view[1],
-        view: L.view, targets: targets, answer: T.labelOf(pc), revealAll: true,
+        prompt: 'Find ' + T.labelOf(pc) + ' anywhere', sub: 'Frets ' + view[0] + ' to ' + view[1],
+        view: view, targets: targets, answer: T.labelOf(pc), revealAll: true,
         explain: 'There are ' + targets.length + ' places to play ' + T.labelOf(pc) + ' here. All of them are now shown.' });
     },
 
     earHigherLower: function (L) {
-      var a = U.randInt(28, 50), d = U.randInt(2, 7) * (Math.random() < 0.5 ? 1 : -1);
+      var d = U.randInt(2, 7) * (Math.random() < 0.5 ? 1 : -1);
+      var a = U.randInt(STR[0].midi - Math.min(0, d), T.midiAt(3, 12) - Math.max(0, d));
       var b = a + d;
       return q({ id: 'gen-earhl', type: 'ear', level: L.id, prompt: 'Was the second note higher or lower?',
         sound: { kind: 'seq', midis: [a, b], gap: 0.8 }, choices: ['Higher', 'Lower'], answer: d > 0 ? 'Higher' : 'Lower',
@@ -213,7 +246,7 @@
     },
 
     earSameDifferent: function (L) {
-      var a = U.randInt(30, 50), same = Math.random() < 0.45;
+      var a = U.randInt(STR[0].midi + 3, 50), same = Math.random() < 0.45;
       var b = same ? a : a + U.randInt(1, 3) * (Math.random() < 0.5 ? 1 : -1);
       return q({ id: 'gen-earsame', type: 'ear', level: L.id, prompt: 'Same note, or different?',
         sound: { kind: 'seq', midis: [a, b], gap: 0.9 }, choices: ['Same', 'Different'], answer: same ? 'Same' : 'Different',
@@ -221,6 +254,31 @@
     },
 
     // ---------------- Level 3 ----------------
+    rhythmCount: function (L) {
+      var values = ['whole', 'half', 'quarter', 'eighth', 'sixteenth'], value = U.pick(values);
+      var bar = T.rhythmBeats('whole');
+      function perBar(v) { return String(bar / T.rhythmBeats(v)); }
+      var answer = perBar(value);
+      var other = values.filter(function (v) { return v !== value; }).map(perBar);
+      return q({ id: 'gen-rhythm-count-' + value, type: 'mc', level: L.id,
+        prompt: 'How many of these notes fill one bar of 4/4?',
+        visual: { type: 'rhythm', value: value }, choices: U.shuffle(U.pickN(other, 3).concat([answer])), answer: answer,
+        explain: 'This is ' + (value === 'eighth' ? 'an ' : 'a ') + value + ' note. It lasts ' +
+          beatText(T.rhythmBeats(value)) + '. One bar of 4/4 holds ' + beatText(bar) + '.' });
+    },
+
+    rhythmFill: function (L) {
+      var first = U.pick(['quarter', 'half', 'dotted-half']);
+      var unit = U.pick(first === 'dotted-half' ? ['eighth', 'sixteenth'] : ['quarter', 'eighth', 'sixteenth']);
+      var left = T.rhythmBeats('whole') - T.rhythmBeats(first), count = left / T.rhythmBeats(unit);
+      var words = { 2: 'two', 3: 'three', 4: 'four', 6: 'six', 8: 'eight', 12: 'twelve' };
+      return q({ id: 'gen-rhythm-fill-' + first + '-' + unit, type: 'fill', level: L.id,
+        prompt: 'Start a 4/4 bar with a ' + first.replace('-', ' ') + ' note. Finish the bar with ___ ' + unit + ' notes.',
+        answerType: 'text', accept: [String(count), words[count]], answer: String(count),
+        explain: 'The first note takes ' + beatText(T.rhythmBeats(first)) + '. That leaves ' + beatText(left) +
+          '. Each ' + unit + ' note lasts ' + beatText(T.rhythmBeats(unit)) + '.' });
+    },
+
     octaveShape: function (L) {
       var s = U.randInt(0, 1), f = U.randInt(1, 7), m = T.midiAt(s, f);
       var right = strName(s + 2) + ', fret ' + (f + 2);
@@ -231,17 +289,17 @@
         choices: U.shuffle(U.pickN(wrongs, 3).concat([right])), answer: right,
         revealDots: [{ s: s, f: f, label: 'R', cls: 'root' }, { s: s + 2, f: f + 2, label: '8', cls: 'good' }],
         revealSound: { kind: 'seq', midis: [m, m + 12], gap: 0.6 },
-        explain: 'Octave shape: up two strings, up two frets.' });
+        explain: 'Start at the root (R). Move up two strings and two frets to its octave (8).' });
     },
 
     tapOctave: function (L) {
-      var s = U.randInt(0, 1), f = U.randInt(0, Math.min(7, L.view[1] - 2)), m = T.midiAt(s, f);
-      var targets = T.positionsOfMidi(m + 12, L.view[0], L.view[1]);
+      var view = tapView(L), s = U.randInt(0, 1), f = U.randInt(view[0], Math.min(7, view[1] - 2));
+      var m = T.midiAt(s, f), targets = T.positionsOfMidi(m + 12, view[0], view[1]);
       return q({ id: 'gen-tapoct-' + s + '-' + f, type: 'tap', level: L.id,
-        prompt: 'Tap the octave above this ' + T.labelOf(m), view: L.view,
+        prompt: 'Tap the octave above this ' + T.labelOf(m), view: view,
         dots: [{ s: s, f: f, label: T.pretty(T.nameOf(m)), cls: 'root' }], targets: targets, answer: T.labelOf(m),
         revealSound: { kind: 'seq', midis: [m, m + 12], gap: 0.6 },
-        explain: 'Up two strings and up two frets (or 12 frets up the same string).' });
+        explain: 'Move two strings toward the G string and two frets toward the body.' });
     },
 
     earOctave: function (L) {
@@ -262,11 +320,26 @@
       var m1 = T.midiAt(s, f), m2 = T.midiAt(s + sh.ds, f + sh.df);
       var answer = T.intervalName(m2 - m1);
       var pool = shapes.map(function (x) { return T.intervalName(x.semis); }).filter(function (n) { return n !== answer; });
-      return q({ id: 'gen-ivshape-' + sh.semis, type: 'mc', level: L.id, prompt: 'What interval is R to ?',
+      return q({ id: 'gen-ivshape-' + sh.semis, type: 'mc', level: L.id, prompt: 'Which interval joins these two notes?',
+        sub: 'Start at the root (R). Count up to the question mark.',
         visual: board(L, [{ s: s, f: f, label: 'R', cls: 'root' }, { s: s + sh.ds, f: f + sh.df, label: '?' }]),
         choices: U.shuffle(U.pickN(pool, 3).concat([answer])), answer: answer,
         revealSound: { kind: 'seq', midis: [m1, m2], gap: 0.6 },
         explain: answer + ' = ' + (m2 - m1) + ' half steps.' });
+    },
+
+    intervalFill: function (L) {
+      var shape = U.pick([{ scale: 'minor', degree: 3 }, { scale: 'major', degree: 3 },
+        { scale: 'major', degree: 4 }, { scale: 'major', degree: 5 }]);
+      var root = U.pick(shape.scale === 'minor' ? T.MINOR_KEYS : T.MAJOR_KEYS);
+      var semis = T.SCALES[shape.scale].semis[shape.degree - 1];
+      var target = T.scaleNotes(root, shape.scale)[shape.degree - 1];
+      var start = STR[0].midi + T.mod12(T.pc(root) - STR[0].midi);
+      return q({ id: 'gen-ivfill-' + root + '-' + semis, type: 'fill', level: L.id,
+        prompt: 'Start on ' + T.pretty(root) + '. Go up a ' + T.intervalName(semis).toLowerCase() + ' to the pitch ___.',
+        answerType: 'note', accept: [target], answer: T.pretty(target),
+        revealSound: { kind: 'seq', midis: [start, start + semis], gap: 0.7 },
+        explain: 'Count ' + semis + ' frets up from ' + T.pretty(root) + ' on one string to reach ' + T.pretty(target) + '.' });
     },
 
     scaleDegree: function (L) {
@@ -288,7 +361,8 @@
       return q({ id: 'gen-scmiss-' + scale + '-' + key + '-' + i, type: 'mc', level: L.id,
         prompt: 'Fill the gap in ' + T.pretty(key) + ' ' + T.SCALES[scale].name + ':', sub: shown,
         choices: spelledChoices(ans, pool), answer: T.pretty(ans),
-        explain: T.pretty(key) + ' ' + T.SCALES[scale].name + ': ' + notes.map(T.pretty).join(' ') + '.' });
+        explain: T.pretty(key) + ' ' + T.SCALES[scale].name + ': ' + notes.map(T.pretty).join(' ') + '.' +
+          (useMinorPent ? ' In 1, ♭3, 4, 5, ♭7, the ♭ lowers that step of the major scale by one fret.' : '') });
     },
 
     scaleFill: function (L) {
@@ -306,14 +380,14 @@
       var set = [3, 4, 5, 7, 12], semis = U.pick(set), a = U.randInt(28, 40), b = a + semis;
       var ans = T.intervalName(semis);
       var pool = set.filter(function (x) { return x !== semis; }).map(T.intervalName);
-      return q({ id: 'gen-eariv-' + semis, type: 'ear', level: L.id, prompt: 'Which interval did you hear?',
+      return q({ id: 'gen-eariv', type: 'ear', level: L.id, prompt: 'Which interval did you hear?',
         sound: { kind: 'seq', midis: [a, b], gap: 0.8 }, choices: U.shuffle(U.pickN(pool, 3).concat([ans])), answer: ans,
         explain: ans + ' (' + semis + ' half steps): ' + T.labelOf(a) + ' to ' + T.labelOf(b) + '.' });
     },
 
     // ---------------- Level 5 ----------------
     chordTone: function (L) {
-      var type = U.pick(['maj', 'min', 'dom7', 'min7']);
+      var type = U.pick(['maj', 'min', 'dom7', 'min7', 'maj7']);
       var root = U.pick(type === 'min' || type === 'min7' ? T.MINOR_KEYS : T.MAJOR_KEYS);
       var notes = T.chordNotes(root, type), idx = U.randInt(1, notes.length - 1);
       var degree = ['root', '3rd', '5th', '7th'][idx], ans = notes[idx];
@@ -358,6 +432,18 @@
         explain: T.chordName(root, type) + ' = ' + notes.map(T.pretty).join(' ') + '.' });
     },
 
+    seventhFill: function (L) {
+      var type = U.pick(['dom7', 'min7', 'maj7']), root = U.pick(type === 'min7' ? T.MINOR_KEYS : T.MAJOR_KEYS);
+      var notes = T.chordNotes(root, type), name = T.chordName(root, type);
+      var gap = 12 - T.CHORDS[type].semis[3];
+      return q({ id: 'gen-seventh-' + root + '-' + type, type: 'fill', level: L.id,
+        prompt: 'Spell ' + name + ' (' + T.CHORDS[type].name + '): ' + notes.slice(0, 3).map(T.pretty).join(', ') + ', ___.',
+        answerType: 'note', spelling: true, accept: [notes[3]], answer: T.pretty(notes[3]),
+        revealSound: { kind: 'arp', midis: chordMidis(root, type) },
+        explain: 'Find the octave above ' + T.pretty(root) + ', then come down ' + gap + (gap === 1 ? ' fret' : ' frets') +
+          ' to the 7th. ' + name + ' = ' + notes.map(T.pretty).join(' ') + '.' });
+    },
+
     tapChordTone: function (L) {
       var pick = U.pick([{ semis: 4, name: 'major 3rd' }, { semis: 3, name: 'minor 3rd' }, { semis: 7, name: '5th' }]);
       // tapInterval() passes the root fret, so a shape that would need a fret below 0 isn't taught.
@@ -376,6 +462,12 @@
         explain: 'That was ' + T.chordName(root, type) + ': ' + T.chordNotes(root, type).map(T.pretty).join(' ') + '.' });
     }
   };
+
+  function beatText(beats) {
+    if (beats === 0.25) return 'a quarter of a beat';
+    if (beats === 0.5) return 'half a beat';
+    return beats + (beats === 1 ? ' beat' : ' beats');
+  }
 
   function chordMidis(root, type) {
     var base = 36 + T.pc(root); // around C2

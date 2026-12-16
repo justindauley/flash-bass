@@ -171,6 +171,13 @@
     return semis + ' half steps';
   }
 
+  /** Duration of a rhythm diagram in 4/4, where a quarter note gets one beat. */
+  var BEATS_44 = {
+    whole: 4, half: 2, 'dotted-half': 3, quarter: 1, eighth: 0.5, sixteenth: 0.25,
+    'eighth-pair': 1, 'whole-rest': 4, 'half-rest': 2, 'quarter-rest': 1
+  };
+  function rhythmBeats(value) { return BEATS_44[value]; }
+
   /** All fretboard spots holding pitch class p between fret lo and hi. */
   function positions(p, lo, hi) {
     var out = [];
@@ -203,6 +210,6 @@
     labelOf: labelOf, pretty: pretty, freq: freq, sameNote: sameNote, parseNote: parseNote, parseNotes: parseNotes,
     spell: spell, scaleNotes: scaleNotes, chordNotes: chordNotes, chordName: chordName,
     intervalName: intervalName, positions: positions, positionsOfMidi: positionsOfMidi,
-    degreeRoot: degreeRoot
+    degreeRoot: degreeRoot, rhythmBeats: rhythmBeats
   };
 })();

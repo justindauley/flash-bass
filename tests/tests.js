@@ -475,6 +475,78 @@
       'session and saved results agree');
   });
 
+  section('v1.2: tab, rhythm, intervals and sevenths', function () {
+    var G = FB.gen.GENERATORS, level = FB.content.level;
+    var beats = { whole: 4, half: 2, 'dotted-half': 3, quarter: 1, eighth: 0.5, sixteenth: 0.25 };
+    Object.keys(beats).forEach(function (v) { eq(T.rhythmBeats(v), beats[v], v + ' duration in 4/4'); });
+    for (var i = 0; i < 40; i++) {
+      var tab = G.tabPosition(level(2)), index = Number(tab.id.split('-')[2]);
+      var n = tab.visual.notes[index];
+      eq(tab.visual.stringLabels, false, 'unlabelled tab question');
+      eq(tab.answer, T.STRINGS[n.s].name + ' string, ' + (n.f ? 'fret ' + n.f : 'open'), 'requested tab position');
+      eq(tab.revealSound.midis, tab.visual.notes.map(function (p) { return T.midiAt(p.s, p.f); }), 'tab sound in order');
+
+      var count = G.rhythmCount(level(3)), fill = G.rhythmFill(level(3));
+      eq(Number(count.answer) * beats[count.visual.value], 4, 'rhythm choices fill a bar');
+      var parts = fill.id.split('-'), unit = parts.pop(), first = parts.slice(3).join('-');
+      eq(beats[first] + Number(fill.answer) * beats[unit], 4, 'rhythm fill completes four beats');
+      eq(FB.modes.fill.check(fill, fill.accept[1]), 'exact', 'rhythm accepts a number word');
+
+      var iv = G.intervalFill(level(4)), midis = iv.revealSound.midis;
+      eq(midis[1] - midis[0], Number(iv.id.split('-')[3]), 'interval matches sound');
+      ok(T.sameNote(iv.accept[0], midis[1]), 'interval target matches second pitch');
+      var seventh = G.seventhFill(level(5)), key = seventh.id.split('-');
+      eq(seventh.spelling, true, 'seventh needs exact spelling');
+      eq(seventh.accept, [T.chordNotes(key[2], key[3])[3]], 'missing seventh');
+      var arp = seventh.revealSound.midis;
+      eq(arp[3] - arp[0], key[3] === 'maj7' ? 11 : 10, 'major or minor seventh in sound');
+    }
+  });
+
+  section('v1.2: open labels, fretted taps and ear mastery', function () {
+    var G = FB.gen.GENERATORS, level = FB.content.level, seen = {};
+    eq(G.openStringName(level(1)).visual.stringLabels, false, 'open string label hidden');
+    eq(G.tapOpenString(level(1)).targets[0].f, 0, 'L1 open tap retained');
+    eq(G.tapNoteOnString(level(2)).view[0], 0, 'L2 still includes open strings');
+    for (var i = 0; i < 60; i++) {
+      var note = G.tapNoteOnString(level(3)), octave = G.tapOctave(level(3)), root = octave.dots[0];
+      ok(note.view[0] === 1 && note.targets.every(function (p) { return p.f > 0; }), 'L3 name taps are fretted');
+      ok(root.f > 0 && octave.view[0] === 1, 'L3 octave starts fretted');
+      eq(octave.targets, T.positionsOfMidi(T.midiAt(root.s, root.f) + 12, 1, octave.view[1]), 'all fretted octaves accepted');
+      FB.content.levels.forEach(function (L) {
+        L.gen.ear.forEach(function (name) {
+          var q = G[name](L), sound = q.sound;
+          var key = name + ':' + JSON.stringify(sound);
+          if (sound.midis) {
+            ok(q.id.endsWith('-' + sound.midis.join('-')), 'ear id includes actual notes in order');
+            ok(sound.midis.every(function (m) { return m >= T.STRINGS[0].midi; }), 'ear notes within bass range');
+          } else eq(q.id, 'gen-earopen-' + sound.s, 'retain individual open-string mastery');
+          ok(!seen[q.id] || seen[q.id] === key, 'ear mastery distinguishes drills and sounds');
+          seen[q.id] = key;
+        });
+      });
+    }
+  });
+
+  section('Lesson examples and their generated practice', function () {
+    var cards = {};
+    FB.content.cards.forEach(function (c) { cards[c.id] = c; });
+    ok(cards['basic-map'].short.indexOf('letter') !== -1, 'teach the open label target');
+    ok(cards['th-root'].back.indexOf('R marks') !== -1, 'teach R before shapes');
+    ['maj7', 'dom7', 'min7'].forEach(function (type) {
+      var c = cards['th-symbol-' + type];
+      eq(c.sound.midis, T.CHORDS[type].semis.map(function (n) { return T.midiAt(1, 3) + n; }), type + ' heard as written');
+      ok(c.back.indexOf(T.chordNotes('C', type).map(T.pretty).join(' ')) !== -1, 'example spelled in feedback');
+    });
+    [[2,'mc','tabPosition'],[3,'mc','rhythmCount'],[3,'fill','rhythmFill'],[4,'fill','intervalFill'],[5,'fill','seventhFill']].forEach(function (p) {
+      ok(FB.content.level(p[0]).gen[p[1]].indexOf(p[2]) >= 0, p[2] + ' playable');
+    });
+    FB.gen.build('match', 5).forEach(function (q) {
+      var ids = q.pairs.map(function (p) { return p.id; });
+      ok(ids.indexOf('th-chord') < 0 || ids.indexOf('th-triad') < 0, 'no ambiguous chord board');
+    });
+  });
+
   // ---------------- Render smoke test ----------------
   section('modes: every question type renders without errors', function () {
     var api = { answer: function () {}, rate: function () {}, play: function () {} };

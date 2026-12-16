@@ -77,6 +77,10 @@
   /** One matching board: 5 term cards with distinct fronts and meanings. */
   function matchBoard(pool, levelId) {
     var terms = U.uniq(U.uniq(weakFirst(pool.filter(function (c) { return c.kind === 'term'; })), function (c) { return c.front; }), function (c) { return c.short; });
+    // Keep the broader chord definition off a board that already has a triad.
+    if (terms.slice(0, 8).some(function (c) { return c.id === 'th-triad'; })) {
+      terms = terms.filter(function (c) { return c.id !== 'th-chord'; });
+    }
     var picked = terms.slice(0, 8);
     picked = U.pickN(picked, Math.min(5, picked.length));
     if (picked.length < 3) return null;

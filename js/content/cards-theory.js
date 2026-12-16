@@ -5,13 +5,73 @@
  */
 (function () {
   'use strict';
-  var FB = window.FB;
+  var FB = window.FB, T = FB.theory;
+  var C = T.midiAt(1, 3), major = T.scaleNotes('C', 'major'), minor = T.scaleNotes('C', 'minor');
+
+  function third(scale) {
+    var frets = T.SCALES[scale].semis[2];
+    var other = scale === 'major' ? 'minor' : 'major';
+    return { id: 'th-third-' + scale, level: 4, deck: 'theory', kind: 'qa',
+      front: 'How far up one string is a ' + scale + ' third?',
+      short: frets + ' frets',
+      wrong: [T.SCALES[other].semis[2], T.SCALES.major.semis[3], T.SCALES.major.semis[4]].map(function (n) { return n + ' frets'; }),
+      back: 'Start on C. Count up ' + frets + ' frets to ' + T.pretty(T.scaleNotes('C', scale)[2]) +
+        '. The minor third (♭3) is one fret below the major third (3).',
+      sound: { kind: 'seq', midis: [C, C + frets], gap: 0.7 } };
+  }
+
+  function seventh(type) {
+    var ch = T.CHORDS[type], name = T.chordName('C', type);
+    var options = ['maj7', 'dom7', 'min7', 'min'];
+    return { id: 'th-symbol-' + type, level: 5, deck: 'theory', kind: 'qa',
+      front: 'What does ' + name + ' mean on a chord chart?',
+      short: 'C ' + ch.name,
+      wrong: options.filter(function (k) { return k !== type; }).map(function (k) { return 'C ' + T.CHORDS[k].name; }),
+      back: name + ' uses ' + T.chordNotes('C', type).map(T.pretty).join(' ') + '. Start with a ' +
+        (type === 'min7' ? 'minor' : 'major') + ' triad. Add the ' +
+        (type === 'maj7' ? '7th, one fret' : '♭7, two frets') + ' below the next root.',
+      sound: { kind: 'arp', midis: ch.semis.map(function (s) { return C + s; }) } };
+  }
 
   FB.content.addCards([
+    { id: 'th-tab-order', level: 2, deck: 'theory', kind: 'qa', front: 'Which number comes first when you play a line of tab?',
+      short: 'The one farthest left', wrong: ['The one farthest right', 'The lowest fret number', 'The highest fret number'],
+      back: 'Read left to right. Play the number on its own string, then look to the right for the next one. Here, start at fret 3 on A.',
+      visual: { type: 'tab', notes: [{ s: 1, f: 3 }, { s: 0, f: 1 }, { s: 1, f: 5 }] } },
+    { id: 'th-tab-change', level: 2, deck: 'theory', kind: 'qa', front: 'Two 3s in a tab row are followed by a 3 on a different line. What changes?',
+      short: 'Switch strings and stay at fret 3', wrong: ['Go up three frets on the same string', 'Repeat the last note three more times', 'Play the next string open'],
+      back: 'The line tells you which string. The number tells you which fret. Try two plucks at fret 3 on E, then one at fret 3 on A.',
+      visual: { type: 'tab', notes: [{ s: 0, f: 3 }, { s: 0, f: 3 }, { s: 1, f: 3 }] } },
+    { id: 'rh-offbeat', level: 3, deck: 'rhythm', kind: 'term', front: 'Eighth-note offbeat',
+      short: 'The “and” halfway between two beats',
+      back: 'Count “one and two and” evenly. Tap your foot on the numbers. Pluck on the “ands” while your foot comes back up.' },
+    { id: 'rh-tie', level: 3, deck: 'rhythm', kind: 'term', front: 'Tie',
+      short: 'Join two notes of the same pitch into one',
+      back: 'A curved line joins the two notes. Pluck once and let the string ring for both lengths. Two tied quarter notes last ' +
+        (2 * T.rhythmBeats('quarter')) + ' beats in 4/4.' },
+    { id: 'rh-dot', level: 3, deck: 'rhythm', kind: 'qa', front: 'What does a dot immediately to the right of a note head do?',
+      short: 'Adds half the original length', wrong: ['Cuts the original length in half', 'Doubles the original length', 'Always adds one full beat'],
+      back: 'A half note lasts ' + T.rhythmBeats('half') + ' beats in 4/4. The dot adds half of that, for ' + T.rhythmBeats('dotted-half') + ' beats total.',
+      visual: { type: 'rhythm', value: 'dotted-half' } },
+    { id: 'th-degree', level: 4, deck: 'theory', kind: 'term', front: 'Scale degree',
+      short: 'A note’s numbered place in a scale',
+      back: 'Count the first note as 1, even if it is an open string. In C major, count ' + major.slice(0, 3).join(', ') + '. The third note is degree 3.' },
+    { id: 'th-flat-degree', level: 4, deck: 'theory', kind: 'qa', front: 'In a scale formula, how do you play ♭3?',
+      short: 'Lower the major third by one fret', wrong: ['Lower the root by three frets', 'Raise the major third by one fret', 'Lower the third by a whole step'],
+      back: 'Read ♭3 as “flat three”. Count to note 3 of the major scale, then move one fret lower. In C, ' + major[2] + ' becomes ' + T.pretty(minor[2]) + '.' },
+    { id: 'th-flat-seven', level: 4, deck: 'theory', kind: 'qa', front: 'Where is ♭7 relative to the octave above the root?',
+      short: (12 - T.SCALES.minor.semis[6]) + ' frets below', wrong: ['1 fret below', '3 frets below', '1 fret above'],
+      back: 'The major seventh sits one fret below the octave. Go down one more fret for ♭7. In C, ' + major[6] + ' becomes ' + T.pretty(minor[6]) + '.',
+      sound: { kind: 'seq', midis: [C + 12, C + T.SCALES.major.semis[6], C + T.SCALES.minor.semis[6]], gap: 0.65 } },
+    third('major'), third('minor'),
+    { id: 'th-skip', level: 5, deck: 'theory', kind: 'qa', front: 'How do you pick the letter names of a seventh chord from its root?',
+      short: 'Count 1, 3, 5, 7 by skipping letters', wrong: ['Use four consecutive letters', 'Use only the first and last letters', 'Count 1, 2, 4, 7'],
+      back: 'Skip every other letter starting from the root. From C you get ' + T.chordNotes('C', 'maj7').join(' ') + '. The chord symbol tells you which notes to raise or lower.' },
+    seventh('maj7'), seventh('dom7'), seventh('min7'),
     // ---- Theory (levels 2-5) ------------------------------------------------
     { id: 'th-alphabet', level: 2, deck: 'theory', kind: 'term', front: 'Musical alphabet',
       short: 'A B C D E F G, then it repeats',
-      back: 'Music uses only seven letters, A to G. After G comes A again, one octave higher.',
+      back: 'Play A B C D E F G, then go two frets up from G to A. This A is one octave above your first A.',
       fill: { text: 'The musical alphabet runs from A to ___, then starts over.', answers: ['g'] } },
     { id: 'th-sharp', level: 2, deck: 'theory', kind: 'term', front: 'Sharp (♯)',
       short: 'One half step (one fret) higher',
@@ -37,7 +97,7 @@
     { id: 'th-nosharp', level: 2, deck: 'theory', kind: 'qa', front: 'Which natural note pairs have NO note between them?',
       short: 'B to C, and E to F', wrong: ['A to B, and D to E', 'C to D, and F to G', 'G to A, and B to C'],
       back: 'B-C and E-F are only one half step apart, so there is no sharp or flat between them. All other neighbours are a whole step apart.',
-      tip: 'No "B sharp" or "E sharp" stop on the way: B and E go straight to C and F.' },
+      tip: 'You may still see B♯ or E♯ in music. B♯ shares a fret with C, and E♯ shares one with F.' },
     { id: 'th-tab', level: 2, deck: 'theory', kind: 'term', front: 'Tab',
       short: 'Lines are strings, numbers are frets',
       back: 'Short for tablature. Four lines stand for the four strings (G on top, E on the bottom). A number on a line tells you which fret to press.',
@@ -70,7 +130,7 @@
       sound: { kind: 'seq', midis: [36, 48], gap: 0.7 } },
     { id: 'th-root', level: 3, deck: 'theory', kind: 'term', front: 'Root',
       short: 'The note a chord or scale is named after',
-      back: 'The root of a C chord is C. Bassists play the root on the first beat of a chord change more than any other note.' },
+      back: 'R marks the root, the note that gives a chord its name. Start on C for a C chord. Try playing the root on beat one.' },
     { id: 'th-interval', level: 4, deck: 'theory', kind: 'term', front: 'Interval',
       short: 'The distance between two notes',
       back: 'Intervals are counted in half steps and named: minor 3rd (3), major 3rd (4), perfect 4th (5), perfect 5th (7), octave (12).' },
@@ -93,7 +153,7 @@
       tip: 'W H W W H W W is the natural minor scale.' },
     { id: 'th-minor-pent', level: 4, deck: 'theory', kind: 'term', front: 'Minor pentatonic',
       short: 'Five notes: 1, ♭3, 4, 5, ♭7',
-      back: 'A five-note scale that fits rock, blues and funk. A minor pentatonic: A C D E G.' },
+      back: 'Use 1, ♭3, 4, 5 and ♭7 of the major scale. Lower degrees 3 and 7 one fret each. In A that gives you ' + T.scaleNotes('A', 'minorPent').map(T.pretty).join(' ') + '.' },
     { id: 'th-key', level: 4, deck: 'theory', kind: 'term', front: 'Key',
       short: 'The home note and scale a song uses',
       back: 'A song "in G" centres on G and mostly uses the G major scale. Knowing the key tells you which notes will fit.' },
