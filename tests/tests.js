@@ -490,6 +490,123 @@
     FB.modes._common.bindKeys(null);
   });
 
+  // ---------------- Explorer: "Learn the shapes" lesson ----------------
+  section('explorer lesson: spellings, spots and sounds come from theory', function () {
+    var SH = FB.screens.explore.shapes;
+    eq(SH.ROOTS.length, 12, '12 lesson roots');
+    eq(FB.util.uniq(SH.ROOTS, T.pc).length, 12, 'each pitch offered once (no A# and Bb twice)');
+    SH.ROOTS.forEach(function (r) {
+      var P = SH.plan(r), t = P.tones, keys = Object.keys(t);
+      ok(P.spot && P.spot.s <= 1, r + ': root on the E or A string');
+      ok(P.lo >= 0 && P.hi <= 12 && P.hi - P.lo <= 5, r + ': small window inside frets 0-12 (' + P.lo + '-' + P.hi + ')');
+      eq([t.R.name, t['3'].name, t['5'].name, t['7'].name], T.chordNotes(r, 'maj7'), r + ': R 3 5 7 spelled like maj7');
+      eq([t.R.name, t.b3.name, t['5'].name, t.b7.name], T.chordNotes(r, 'min7'), r + ': R b3 5 b7 spelled like m7');
+      keys.forEach(function (k) {
+        eq(t[k].midi - t.R.midi, t[k].semis, r + ' ' + k + ': right distance above R');
+        eq(T.midiAt(t[k].s, t[k].f), t[k].midi, r + ' ' + k + ': spot plays the pitch');
+        ok(T.sameNote(t[k].name, t[k].midi), r + ' ' + k + ': name matches the pitch');
+        ok(t[k].f >= P.lo && t[k].f <= P.hi, r + ' ' + k + ': inside the drawn window');
+      });
+      eq(FB.util.uniq(keys.map(function (k) { return t[k].s + ':' + t[k].f; })).length, keys.length, r + ': no two tones on one spot');
+      eq([t['3'].s, t['3'].f - t.b3.f], [t.b3.s, 1], r + ': 3 and b3 one fret apart on one string');
+      eq([t['7'].s, t['7'].f - t.b7.f], [t.b7.s, 1], r + ': 7 and b7 one fret apart on one string');
+      SH.steps(P).forEach(function (st, i) { ok(st.title && st.text && st.text.indexOf('undefined') < 0, r + ': step ' + (i + 1) + ' has text'); });
+      P.chords.forEach(function (ch) {
+        eq(ch.notes, T.chordNotes(r, ch.key), r + ' ' + ch.key + ': chord tones');
+        eq(ch.degrees.map(function (d) { return t[d].name; }), ch.notes, r + ' ' + ch.key + ': degrees match chord tones');
+        eq(ch.midis.map(function (m) { return m - t.R.midi; }), T.CHORDS[ch.key].semis, r + ' ' + ch.key + ': sounds the chord');
+      });
+    });
+    // Independent spot checks: flat keys, sharp keys and the default A.
+    function four(r) { var t = SH.plan(r).tones; return [t['3'].name, t.b3.name, t['7'].name, t.b7.name]; }
+    eq(four('Bb'), ['D', 'Db', 'A', 'Ab'], 'Bb: 3 b3 7 b7');
+    eq(four('Eb'), ['G', 'Gb', 'D', 'Db'], 'Eb: 3 b3 7 b7');
+    eq(four('F#'), ['A#', 'A', 'E#', 'E'], 'F#: 3 b3 7 b7');
+    eq(four('C#'), ['E#', 'E', 'B#', 'B'], 'C#: 3 b3 7 b7');
+    var a = SH.plan('A').tones;
+    eq([[a.R.s, a.R.f], [a['3'].s, a['3'].f], [a.b3.s, a.b3.f], [a['7'].s, a['7'].f], [a.b7.s, a.b7.f]],
+      [[0, 5], [1, 4], [1, 3], [2, 6], [2, 5]], 'A: R E5, 3 A4, b3 A3, 7 D6, b7 D5');
+  });
+
+  section('explorer lesson: deep link, root change, steps, mute and leaving', function () {
+    var SH = FB.screens.explore.shapes, url = location.href, mount = document.createElement('div');
+    var soundWas = FB.store.settings().sound;
+    function q(sel) { return mount.querySelector(sel); }
+    function button(text) {
+      return Array.prototype.filter.call(mount.querySelectorAll('button'), function (b) { return b.textContent === text; })[0];
+    }
+    function dotLabels() {
+      return Array.prototype.map.call(mount.querySelectorAll('.lesson-board .fb-dot text'), function (n) { return n.textContent; }).sort();
+    }
+    function keyLine() { return q('.lesson-board').nextElementSibling.textContent; }
+    document.body.appendChild(mount);
+    try {
+      history.replaceState(null, '', '#/explore');
+      FB.screens.explore(mount);
+      ok(!q('.shapes-lesson'), 'plain Explorer: lesson closed');
+      ok(!!q('a[href="' + SH.HASH + '"]'), 'plain Explorer: offers the lesson link');
+      ok(!!q('.explore-board svg') && !!q('.explore-controls'), 'plain Explorer: board and controls');
+
+      history.replaceState(null, '', SH.HASH);
+      ok(SH.wantsLesson(), 'reads ?lesson=shapes from the hash');
+      FB.screens.explore(mount);
+      ok(!!q('.shapes-lesson'), 'deep link opens the lesson');
+      ok(!!q('.explore-board svg') && !!q('.explore-controls'), 'free Explorer still below the lesson');
+      eq(dotLabels(), ['R'], 'step 1 shows R');
+      ok(!!button('← Back') && button('← Back').disabled, 'Back disabled on step 1');
+
+      var sel = q('.shapes-lesson select');
+      sel.value = 'Bb'; sel.dispatchEvent(new Event('change'));
+      eq(keyLine(), 'R = B♭', 'root change to B♭');
+      button('Next →').click();
+      eq(dotLabels(), ['3', 'R', '♭3'], 'step 2 shows R, 3, ♭3');
+      eq(keyLine(), 'R = B♭ · 3 = D · ♭3 = D♭', 'step 2 spelling in a flat key');
+      ok(FB.audio._playback().notes > 0 || !FB.audio.isOn(), 'Next plays the comparison');
+
+      sel = q('.shapes-lesson select');
+      sel.value = 'F#'; sel.dispatchEvent(new Event('change'));
+      button('Next →').click();
+      eq(dotLabels(), ['7', 'R', '♭7'], 'step 3 shows R, 7, ♭7');
+      eq(keyLine(), 'R = F♯ · 7 = E♯ (same fret as F) · ♭7 = E', 'step 3 spelling in a sharp key');
+      button('← Back').click();
+      eq(dotLabels(), ['3', 'R', '♭3'], 'Back returns to step 2');
+      button('Next →').click(); button('Next →').click();
+      eq(dotLabels(), ['3', '5', '7', 'R'], 'step 4 starts with maj7');
+      var choices = mount.querySelectorAll('.shapes-lesson .choice');
+      eq(choices.length, 3, 'three chords to compare');
+      choices[1].click();
+      eq(dotLabels(), ['3', '5', 'R', '♭7'], 'dominant 7 = R 3 5 ♭7');
+      ok(q('.shapes-lesson').textContent.indexOf('From F♯maj7 to F♯7, the 7 drops one fret to ♭7.') >= 0, 'maj7 to 7 change explained');
+      mount.querySelectorAll('.shapes-lesson .choice')[2].click();
+      eq(dotLabels(), ['5', 'R', '♭3', '♭7'], 'minor 7 = R ♭3 5 ♭7');
+      ok(q('.shapes-lesson').textContent.indexOf('From F♯7 to F♯m7, the 3 drops one fret to ♭3.') >= 0, '7 to m7 change explained');
+      ok(!!button('Done ✓') && !button('Next →'), 'last step offers Done');
+
+      // Mute is respected: no notes scheduled, and the lesson says sound is off.
+      FB.store.setSetting('sound', false);
+      FB.audio.stop();
+      button('▶ Again').click();
+      eq(FB.audio._playback().notes, 0, 'muted: Play again schedules nothing');
+      button('↺ Try another root').click();
+      ok(q('.shapes-lesson').textContent.indexOf('Sound is off') >= 0, 'muted: lesson says sound is off');
+      eq(dotLabels(), ['R'], 'Try another root goes back to step 1');
+      FB.store.setSetting('sound', soundWas);
+
+      button('Next →').click();
+      button('✕ Exit').click();
+      ok(!q('.shapes-lesson'), 'Exit closes the lesson');
+      ok(!!q('a[href="' + SH.HASH + '"]'), 'Exit shows the lesson link again');
+      eq(location.hash, '#/explore', 'Exit returns the URL to plain Explorer');
+      eq(FB.audio._playback(), { pending: false, notes: 0 }, 'Exit stops lesson sound');
+      ok(!!q('.explore-board svg') && !!q('.explore-controls'), 'free Explorer still works after Exit');
+    } finally {
+      FB.store.setSetting('sound', soundWas);
+      FB.audio.stop();
+      history.replaceState(null, '', url);
+      mount.remove();
+    }
+  });
+
   // ---------------- Audio tuning ----------------
   section('audio: synthesized notes are in tune (within 5 cents)', function () {
     if (!(window.AudioContext || window.webkitAudioContext)) { ok(true, 'no Web Audio in this browser, skipped'); return; }
