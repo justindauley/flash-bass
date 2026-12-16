@@ -43,7 +43,7 @@ docs/                 everything another AI needs
 
 ## For AI agents (read this first)
 
-1. Read `AGENTS.md` (owner's rules), then `docs/HANDOFF.md` (current state), then `docs/ARCHITECTURE.md`.
+1. Read `AGENTS.md` (owner's rules; it lives only in the owner's local folder and is not in the GitHub repo), then `docs/HANDOFF.md` (current state), then `docs/ARCHITECTURE.md`.
 2. Adding or fixing questions? Read `docs/CONTENT-GUIDE.md`. Most content work is editing `js/content/*.js` only.
 3. Rules for this project:
    - **No build step, no frameworks, no installs.** Plain JavaScript files attached to `window.FB`. Keep it that way unless the owner agrees.
@@ -51,5 +51,6 @@ docs/                 everything another AI needs
    - **Run `tests/index.html` after every change** and report the PASS line. Add a test when you add a generator.
    - **New file?** Add it to `index.html` (and `tests/index.html` if tests need it) and to `FILES` in `sw.js`, and bump `CACHE` in `sw.js`.
    - **No copied content:** no song lyrics, no trademarked logos, no other apps' lessons. Original diagrams only.
-   - **Section 10 of AGENTS.md (passive-income control room, `pi` tool) does not apply here.** This project is not in `passive-income/initiatives`.
+   - **Section 10 of AGENTS.md does not apply to this project.**
+   - **The GitHub repo is public.** Never commit `AGENTS.md`, personal details, keys or tokens. Commits use a GitHub no-reply email (set in this repo's local git config).
 4. One AI builds, a different AI reviews (AGENTS.md section 6). Log handoffs in `docs/HANDOFF.md`.

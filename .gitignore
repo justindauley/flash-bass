@@ -1,3 +1,6 @@
+# Owner's private agent rules: kept on this PC only, never uploaded (the GitHub repo is public).
+AGENTS.md
+
 # Local agent/editor settings (may hold personal paths or permissions)
 .claude/settings.local.json
 .vscode/
