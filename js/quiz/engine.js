@@ -6,7 +6,6 @@
  *   api.answer(result, opts)  result: true/false, or 0..1 for partial credit (matching)
  *                             opts.items: [{id, correct}] to record several items at once
  *                             opts.chosen: what the player picked (shown in feedback)
- *   api.rate(rating)          flash cards only: 'again' | 'good' | 'easy' (moves straight on)
  *   api.play(spec)            play a sound spec (see audio.js)
  */
 (function () {
@@ -14,11 +13,15 @@
   var FB = window.FB, U = FB.util, el = U.el;
 
   var MODE_NAMES = {
-    flash: 'Flash Cards', mc: 'Multiple Choice', match: 'Matching', fill: 'Fill in the Blank',
+    mc: 'Multiple Choice', match: 'Matching', fill: 'Fill in the Blank',
     tap: 'Fretboard Tap', ear: 'Ear Training', test: 'Level Test', mix: 'Daily Mix'
   };
 
   function start(mode, levelId, root) {
+    if (mode === 'test' && (!FB.store.isUnlocked(levelId) || !FB.store.progress(levelId).ready)) {
+      FB.screens.level(root, levelId);
+      return;
+    }
     var questions = FB.gen.build(mode, levelId);
     if (!questions.length) {
       U.clear(root).appendChild(el('div', { class: 'screen center' },
@@ -88,23 +91,14 @@
             } else S.wrong.push(q);
             FB.audio.sfx.wrong();
           }
+          if (S.i + 1 === S.qs.length) FB.store.complete(levelId, mode);
           updateTop(true);
           showFeedback(opts.q || q, correct, credit, opts); // a mode may pass an adjusted copy (extra explanation)
-        },
-        rate: function (rating) {
-          if (answered || S.done) return; // ignore repeat ratings (e.g. a key pressed twice)
-          answered = true;
-          FB.store.rate(q.id, rating, q.level);
-          var ok = rating !== 'again';
-          S.score += ok ? 1 : 0;
-          S.xp += ok ? 6 : 2;
-          if (!ok) S.wrong.push(q);
-          next();
         }
       };
-      var mode = FB.modes[q.type];
-      if (!mode) { body.appendChild(el('p', { text: 'Unknown question type: ' + q.type })); return; }
-      mode.render(q, body, api);
+      var renderer = FB.modes[q.type];
+      if (!renderer) { body.appendChild(el('p', { text: 'Unknown question type: ' + q.type })); return; }
+      renderer.render(q, body, api);
     }
 
     function showFeedback(q, correct, credit, opts) {
@@ -182,21 +176,27 @@
     var stars = r.mode === 'test' ? el('div', { class: 'stars big', 'aria-label': r.stars + ' stars' },
       [1, 2, 3].map(function (n) { return el('span', { class: n <= r.stars ? 'on' : '', text: '★' }); })) : null;
 
+    var progress = FB.store.progress(r.levelId);
+    var practice = progress.done.indexOf(r.mode) >= 0;
     var screen = el('div', { class: 'screen results' },
       el('div', { class: 'results-score' }, el('div', { class: 'ring', style: { '--pct': pct } }, el('span', { text: pct + '%' }))),
       el('h1', { text: big }), stars,
       el('p', { class: 'muted result-count', text: r.score + ' of ' + r.total +
-        (r.mode === 'match' ? ' pairs right on the first try' : r.mode === 'flash' ? ' cards you knew' : ' correct') }),
+        (r.mode === 'match' ? ' pairs right on the first try' : ' correct') }),
       el('div', { class: 'stat-row' },
         stat('+' + r.xp, 'XP'), stat(String(r.bestCombo), 'Best combo'), stat(r.streak + (r.streak === 1 ? ' day' : ' days'), 'Streak')),
       r.unlocked ? el('div', { class: 'banner unlock', text: '🔓 Level ' + r.unlocked + ' unlocked: ' + FB.content.level(r.unlocked).name }) : null,
       r.rankUp ? el('div', { class: 'banner rank', text: '🏅 New rank: ' + r.rankUp }) : null,
       r.bonus ? el('div', { class: 'banner', text: 'Perfect score bonus: +' + r.bonus + ' XP' }) : null,
+      practice ? el('div', { class: 'module-done' }, '✓ ' + MODE_NAMES[r.mode] + ' completed',
+        el('div', { class: 'small', text: progress.ready ? 'Level Test unlocked' : progress.done.length + ' of ' + progress.total + ' modules complete' })) : null,
       reviewList(r.wrong),
       el('div', { class: 'btn-col' },
-        el('a', { class: 'btn primary', href: '#/play/' + r.mode + '/' + r.levelId + '?again=' + Date.now(), text: 'Play again' }),
+        practice ? el('a', { class: 'btn primary', href: progress.ready ? '#/play/test/' + r.levelId : '#/level/' + r.levelId,
+          text: progress.ready ? 'Take the Level Test' : 'Continue practicing' }) : null,
+        el('a', { class: practice ? 'btn' : 'btn primary', href: '#/play/' + r.mode + '/' + r.levelId + '?again=' + Date.now(), text: 'Play again' }),
         r.unlocked ? el('a', { class: 'btn', href: '#/level/' + r.unlocked, text: 'Go to Level ' + r.unlocked }) : null,
-        el('a', { class: 'btn ghost', href: r.mode === 'mix' ? '#/' : '#/level/' + r.levelId, text: r.mode === 'mix' ? 'Home' : 'Back to level' })));
+        practice && !progress.ready ? null : el('a', { class: 'btn ghost', href: r.mode === 'mix' ? '#/' : '#/level/' + r.levelId, text: r.mode === 'mix' ? 'Home' : 'Back to level' })));
     root.appendChild(screen);
     if (r.unlocked || r.rankUp || r.acc === 1 || (r.mode === 'test' && r.passed)) { FB.audio.sfx.levelUp(); confetti(); }
   }
@@ -206,8 +206,8 @@
   function reviewList(wrong) {
     if (!wrong.length) return null;
     var items = wrong.map(function (q) {
-      var label = q.type === 'flash' ? q.card.front : (q.prompt + (q.sub ? ' ' + q.sub : ''));
-      var ans = q.type === 'flash' ? q.card.short : q.answer;
+      var label = (q.prompt + (q.sub ? ' ' + q.sub : ''));
+      var ans = q.answer;
       return el('li', {}, el('span', { text: label }), el('strong', { text: ans }),
         q.type === 'ear' ? el('button', { class: 'btn small replay-miss', type: 'button', text: '▶ Replay',
           onclick: function () { FB.audio.play(q.sound); } }) : null);

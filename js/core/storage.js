@@ -12,6 +12,7 @@
   var KEY = 'flashbass.v1';
   var U = FB.util;
 
+  var PRACTICE = ['mc', 'match', 'fill', 'tap', 'ear'];
   var RANKS = [
     { min: 0, title: 'Open Stringer' },
     { min: 300, title: 'Fret Finder' },
@@ -29,6 +30,8 @@
       stars: {},          // { "1": 0..3 } best Level Test result per level
       bestCombo: 0,
       streak: { count: 0, lastDay: null },
+      completed: {},     // e.g. 2-tap for a finished Level 2 Tap round
+      study: {},         // card id -> { confident, at }
       items: {},          // { [itemId]: { box, seen, right, last, lvl } }
       stats: { answered: 0, right: 0, sessions: 0 },
       settings: {
@@ -156,18 +159,23 @@
       });
     },
 
-    /** Flash card self-rating: 'again' | 'good' | 'easy'. */
-    rate: function (id, rating, lvl) {
+    // A module means one complete round, independent of score. Retrying never revokes a check.
+    complete: function (lvl, mode) {
+      if (PRACTICE.indexOf(mode) < 0 || !FB.content.level(lvl)) return;
+      var key = lvl + '-' + mode;
+      mutate(function () { state.completed[key] = true; });
+    },
+
+    progress: function (lvl) {
+      var finished = FB.store.get().completed;
+      var done = PRACTICE.filter(function (mode) { return finished[lvl + '-' + mode] === true; });
+      return { done: done, total: PRACTICE.length, ready: done.length === PRACTICE.length };
+    },
+
+    // This pile is independent of all quiz attempts and legacy mastery boxes.
+    sortCard: function (id, confident) {
       var now = Date.now();
-      return mutate(function () {
-        var it = item(id, lvl);
-        it.seen++;
-        it.last = Math.max(it.last, now);
-        if (rating === 'again') it.box = 0;
-        else if (rating === 'good') it.box = Math.min(5, it.box + 1);
-        else it.box = Math.min(5, it.box + 2);
-        return it;
-      });
+      mutate(function () { state.study[id] = { confident: !!confident, at: now }; });
     },
 
     box: function (id) { return state.items[id] ? state.items[id].box : 0; },

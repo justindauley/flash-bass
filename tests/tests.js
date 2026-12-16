@@ -291,7 +291,7 @@
   });
 
   section('builder: every mode builds for every level', function () {
-    var modes = ['flash', 'mc', 'match', 'fill', 'tap', 'ear', 'test', 'mix'];
+    var modes = ['mc', 'match', 'fill', 'tap', 'ear', 'test', 'mix'];
     FB.content.levels.forEach(function (L) {
       modes.forEach(function (m) {
         for (var run = 0; run < 15; run++) {
@@ -403,28 +403,107 @@
     }
   });
 
-  section('engine: a finished session cannot be scored again', function () {
-    var KEY = 'flashbass.v1', backup = FB.testStorage.getItem(KEY);
+  section('v1.3: five rounds unlock the test and a finished round cannot be scored twice', function () {
+    var db = FB.testStorage, key = 'flashbass.v1', backup = db.getItem(key), build = FB.gen.build;
     try {
       var root = document.createElement('div');
-      document.body.appendChild(root);
-      FB.engine.start('flash', 1, root);
-      var xp0 = FB.store.get().xp, n = 0;
-      // Rate every card "Got it" (each twice, the second must be ignored).
-      for (var guard = 0; guard < 50 && root.querySelector('.rate-row'); guard++) {
-        var btns = root.querySelectorAll('.rate-row button');
-        if (!btns.length) break;
-        btns[1].click(); btns[1].click(); n++;
-        var nextBtn = root.querySelector('.feedback .btn.primary');
-        if (nextBtn) nextBtn.click();
-      }
-      var xp1 = FB.store.get().xp;
-      ok(xp1 > xp0, 'session gave XP (' + n + ' cards)');
+      // An older save has no module history. It still grants earned levels and stars.
+      FB.store.reset();
+      var old = FB.store.get();
+      delete old.completed;
+      delete old.study;
+      old.unlockedLevel = 2;
+      old.stars = { '1': 2 };
+      old.xp = 327;
+      db.setItem(key, JSON.stringify(old));
+      eq(FB.store.get().xp, 327, 'XP preserved');
+      ok(FB.store.isUnlocked(2) && FB.store.stars(1) === 2, 'old unlock preserved');
+      FB.store.setSetting('unlockAll', true);
+      FB.store.complete(2, 'mix');
+      FB.store.complete(2, 'flash');
+      FB.store.complete(2, 'test');
+      eq(FB.store.progress(2).done, [], 'non-question activities do not qualify');
+      FB.engine.start('test', 2, root);
+      ok(root.querySelector('.test-tile.locked') && !root.querySelector('a.test-tile'), 'direct test is locked even with Unlock all');
+      var q = FB.gen.mcFromCard(FB.gen.cardsAt(2)[0]);
+      FB.gen.build = function () { return [q, q]; };
+      FB.engine.start('mc', 2, root);
+      [true, false].forEach(function (correct, i) {
+        var choice = Array.from(root.querySelectorAll('.choice')).find(function (b) {
+          return (b.querySelector('.label').textContent === q.answer) === correct;
+        });
+        choice.click();
+        choice.click();
+        eq(FB.store.progress(2).done.length, i, 'no early credit and one completed module after a full round');
+        var next = root.querySelector('.feedback .primary');
+        next.click();
+      });
+      var xp = FB.store.get().xp;
+      ok(xp > 327 && root.querySelector('.module-done'), 'half right still counts');
       document.dispatchEvent(new KeyboardEvent('keydown', { key: '2' }));
-      eq(FB.store.get().xp, xp1, 'pressing 2 on the results screen adds nothing');
-      root.remove();
+      eq(FB.store.get().xp, xp, 'no double XP at results');
+      ['match','tap','fill','tap'].forEach(function (m) { FB.store.complete(2, m); });
+      ok(!FB.store.progress(2).ready, 'same module twice does not unlock');
+      FB.store.complete(2, 'ear');
+      FB.store._refresh();
+      FB.screens.level(root, 2);
+      ok(FB.store.progress(2).ready && root.querySelector('a.test-tile'), 'all five unlock and persist');
+      eq(root.querySelectorAll('.mode-tile.completed').length, 5, 'five checkmarks');
+      ok(!FB.store.progress(3).ready, 'separate level');
+      FB.engine.start('test', 2, root);
+      ok(root.querySelector('.mode-test'), 'test route opens');
     } finally {
-      if (backup === null) FB.testStorage.removeItem(KEY); else FB.testStorage.setItem(KEY, backup);
+      FB.gen.build = build;
+      FB.audio.stop();
+      FB.modes._common.bindKeys(null);
+      if (backup === null) db.removeItem(key); else db.setItem(key, backup);
+      FB.store._refresh();
+    }
+  });
+
+  section('v1.3: full unscored Learning and Confident piles', function () {
+    var db = FB.testStorage, key = 'flashbass.v1', backup = db.getItem(key);
+    try {
+      FB.store.reset();
+      var root = document.createElement('div');
+      FB.content.levels.forEach(function (L) {
+        var cards = FB.study.cards(L.id), ids = cards.map(function (c) { return c.id; });
+        eq(new Set(ids).size, ids.length, 'unique study topics');
+        FB.gen.cardsAt(L.id).forEach(function (c) { ok(ids.indexOf(c.id) >= 0, 'included ' + c.id); });
+        cards.forEach(function (c) {
+          ok(c.level === L.id && c.front.indexOf('?') < 0 && c.short && c.back, c.id + ' is a topic in this level');
+          ok(c.deck !== 'gear' && c.deck !== 'history', 'library is separate');
+          FB.modes.flash.render({card:c}, FB.util.clear(root), {play:function(){},rate:function(){}});
+          ok(root.querySelector('.card-answer'), 'card renders');
+        });
+        ['mc','match','test','mix','fill'].forEach(function (m) {
+          FB.gen.build(m,L.id).forEach(function (q) {
+            ok(q.type !== 'flash' && !/^(gear|hist|study)-/.test(q.id), 'no study or library question');
+            if (q.pairs) ok(q.pairs.every(function(p){ return !/^(gear|hist|study)-/.test(p.id); }), 'no library pairs');
+          });
+        });
+      });
+      var count = FB.study.piles(1).learning.length;
+      FB.study.open(root, 1, false);
+      root.querySelector('.rate.good').click();
+      eq(FB.study.piles(1).confident.length, 0, 'flip first');
+      root.querySelector('.flash-actions .primary').click();
+      var move = root.querySelector('.rate.good');
+      move.click(); move.click();
+      FB.store._refresh();
+      eq(FB.study.piles(1).confident.length, 1, 'one saved move');
+      eq(FB.study.piles(1).learning.length, count - 1, 'removed from active stack');
+      FB.study.open(root, 1, true);
+      root.querySelector('.flash-actions .primary').click();
+      root.querySelector('.rate.again').click();
+      eq(FB.study.piles(1).learning.length, count, 'return a confident card');
+      ok(root.querySelector('.study-end'), 'empty pile handled');
+      var st = FB.store.get();
+      eq([st.xp, st.stats.answered, st.stats.sessions, st.completed, st.items], [0,0,0,{},{}], 'no score or mastery change');
+    } finally {
+      FB.audio.stop();
+      FB.modes._common.bindKeys(null);
+      if (backup === null) db.removeItem(key); else db.setItem(key, backup);
       FB.store._refresh();
     }
   });
@@ -699,7 +778,7 @@
       FB.content.levels.forEach(function (L) {
         FB.screens.level(root, L.id);
         var tip = root.querySelector('.lesson').textContent;
-        eq(root.querySelectorAll('.mode-tile').length, 6, 'six practice choices after the lesson');
+        eq(root.querySelectorAll('.mode-tile').length, 5, 'five practice choices after the lesson');
         ok(root.querySelector('.test-tile'), 'level test still available');
         var link = root.querySelector('.lesson-link');
         if (L.id >= 4) {
@@ -744,11 +823,59 @@
     }
   });
 
+  section('v1.3: ear rounds ask for higher and lower notes', function () {
+    var G = FB.gen.GENERATORS;
+    function verify(q, higher) {
+      var notes = q.sound.midis;
+      var target = higher ? Math.max.apply(null, notes) : Math.min.apply(null, notes);
+      ok(notes[0] !== notes[1], 'comparison pitches differ');
+      eq(q.answer, q.choices[notes.indexOf(target)], 'compare scheduled pitches in playing order');
+      ok(q.id.endsWith('-' + notes.join('-')), 'old ordered-pitch mastery ID');
+    }
+    [1, 2, 3].forEach(function (id) {
+      var L = FB.content.level(id);
+      var fn = id === 1 ? G.earHighLowString : G.earHigherLower;
+      [true, false].forEach(function (higher) {
+        var q = fn(L, higher);
+        ok(q.prompt.includes(higher ? 'higher' : 'lower'), 'requested comparison direction');
+        verify(q, higher);
+      });
+      var round = FB.gen.build('ear', id);
+      var high = round.filter(function (q) { return q.prompt.includes('higher'); });
+      var low = round.filter(function (q) { return q.prompt.includes('lower'); });
+      eq(round.length, FB.gen.COUNTS.ear, 'full ear round at level ' + id);
+      eq(new Set(round.map(function (q) { return q.id; })).size, round.length, 'no repeated drill and pitches');
+      ok(high.length && low.length && Math.abs(high.length - low.length) <= 1, 'balanced higher and lower questions at level ' + id);
+      high.forEach(function (q) { verify(q, true); });
+      low.forEach(function (q) { verify(q, false); });
+      ok(round.length > high.length + low.length, 'other ear practice retained');
+    });
+    [4, 5].forEach(function (id) { eq(FB.gen.earRound(FB.content.level(id), 10), null, 'use normal ear practice on level ' + id); });
+  });
+
+  section('v1.3: unlettered ear diagrams and reference', function () {
+    var L = FB.content.level(1), G = FB.gen.GENERATORS;
+    var names = T.STRINGS.map(function (s) { return s.name; });
+    var solo = G.earOpenString(L);
+    eq(solo.choices, names, 'string names are still available as answer choices');
+    eq(solo.answer, T.STRINGS[solo.sound.s].name, 'solo answer matches played open string');
+    ok(!/\b[EADG]\b/.test(solo.sub + ' ' + solo.reference.label), 'reference and hint do not print the tuning');
+    eq(solo.reference.midis, T.STRINGS.map(function (s) { return s.midi; }), 'reference is thickest to thinnest');
+    [solo, G.earHighLowString(L, true), G.earHighLowString(L, false)].forEach(function (q) {
+      ok(!q.visual, 'no positions before answering');
+      var reveal = FB.visual.render(q.revealVisual);
+      ok(!reveal.querySelector('.fb-slabel, .fb-name') && !/[EADG]/.test(reveal.textContent), 'no letter labels in ear feedback');
+      var notes = q.sound.midis || [T.midiAt(q.sound.s, 0)];
+      eq(q.revealVisual.dots.map(function (dot) { return T.midiAt(dot.s, dot.f); }), notes, 'feedback shows the played positions');
+      if (q.sound.midis) eq(Array.from(reveal.querySelectorAll('.fb-dot text')).map(function (n) { return n.textContent; }), ['1', '2'], 'numbers show playback order');
+    });
+  });
+
   // ---------------- Render smoke test ----------------
   section('modes: every question type renders without errors', function () {
     var api = { answer: function () {}, rate: function () {}, play: function () {} };
     FB.content.levels.forEach(function (L) {
-      ['flash', 'mc', 'match', 'fill', 'tap', 'ear'].forEach(function (m) {
+      ['mc', 'match', 'fill', 'tap', 'ear'].forEach(function (m) {
         FB.gen.build(m, L.id).forEach(function (q) {
           var mount = document.createElement('div');
           FB.modes[q.type].render(q, mount, api);

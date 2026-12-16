@@ -28,7 +28,7 @@
         toggle('octaveUp', 'Phone speaker boost', 'Plays notes one octave higher. Phone speakers can\'t play the lowest bass notes; use headphones for the real sound.'),
         el('div', { class: 'setting' }, el('div', {}, el('strong', { text: 'Test sound' }), el('div', { class: 'muted small', text: 'Plays E A D G. Silent? Turn your phone\'s silent mode off, turn the volume up, or try headphones.' })),
           el('button', { class: 'btn ghost small', type: 'button', text: '▶ Play', onclick: function () { FB.audio.playSeq(FB.theory.STRINGS.map(function (s) { return s.midi; }), 0.5); } })),
-        toggle('unlockAll', 'Unlock all levels', 'Skip ahead without passing Level Tests')),
+        toggle('unlockAll', 'Unlock all levels', 'Open every level for practice. Each test still requires five completed rounds.')),
       el('section', { class: 'card-box' },
         el('h2', { class: 'section-title', text: 'Your stats' }),
         el('div', { class: 'stat-row' },

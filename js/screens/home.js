@@ -31,9 +31,8 @@
     levels.forEach(function (L) {
       var open = FB.store.isUnlocked(L.id), stars = FB.store.stars(L.id);
       if (stars) passed++;
-      var ids = FB.gen.cardsAt(L.id).map(function (c) { return c.id; });
-      var mastery = Math.round(FB.store.mastery(ids) * 100);
-      var state = open ? mastery + '% mastered' : 'Pass Level ' + (L.id - 1) + ' to unlock';
+      var rounds = FB.store.progress(L.id);
+      var state = open ? (stars ? 'Level passed' : rounds.ready ? 'Test ready' : rounds.done.length + ' of ' + rounds.total + ' modules complete') : 'Pass Level ' + (L.id - 1) + ' to unlock';
       path.appendChild(el(open ? 'a' : 'div', {
         class: 'level-node' + (open ? '' : ' locked'), href: open ? '#/level/' + L.id : null,
         style: { '--lvl': L.color }, 'aria-label': 'Level ' + L.id + ', ' + L.name + ', ' + state + ', ' + stars + ' stars'

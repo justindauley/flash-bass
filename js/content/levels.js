@@ -68,9 +68,9 @@
       test: { count: 14, pass: 0.8 }
     },
     {
-      id: 5, name: 'Chords & Legends', icon: '👑', color: '#b37feb',
-      tagline: 'Arpeggios, progressions and bass heroes',
-      learn: ['Triads, maj7, 7 and m7 chords', 'Arpeggios', 'I-IV-V progressions and the 12-bar blues', 'Slap, pop, ghost notes', 'Bass history and legends'],
+      id: 5, name: 'Chords & Grooves', icon: '👑', color: '#b37feb',
+      tagline: 'Arpeggios and chord progressions',
+      learn: ['Triads, maj7, 7 and m7 chords', 'Arpeggios', 'I-IV-V progressions and the 12-bar blues', 'Slap, pop, ghost notes', 'Walking bass lines'],
       frets: [0, 12], view: [0, 12],
       gen: {
         mc: ['chordTone', 'chordFromNotes', 'progressionChord'],

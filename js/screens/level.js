@@ -3,7 +3,6 @@
   'use strict';
   var FB = window.FB, U = FB.util, el = U.el, icon = FB.art.icon, T = FB.theory;
   var MODES = [
-    { key: 'flash', name: 'Flash Cards', desc: 'Flip and rate', color: '#ffad72' },
     { key: 'mc', name: 'Multiple Choice', desc: 'Pick an answer', color: '#b8a2ff' },
     { key: 'match', name: 'Matching', desc: 'Pair the tiles', color: '#60decf' },
     { key: 'fill', name: 'Fill in the Blank', desc: 'Complete a line', color: '#ffcf5d' },
@@ -45,29 +44,40 @@
         el('a', { class: 'btn', href: '#/level/' + (L.id - 1), text: 'Go to Level ' + (L.id - 1) })));
       return;
     }
-    var ids = FB.gen.cardsAt(L.id).map(function (c) { return c.id; });
-    var mastery = Math.round(FB.store.mastery(ids) * 100), stars = FB.store.stars(L.id);
+    var progression = FB.store.progress(L.id), stars = FB.store.stars(L.id), piles = FB.study.piles(L.id);
     var head = el('header', { class: 'level-head' },
       el('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Back to home' }, icon('back')),
       el('div', {}, el('div', { class: 'lvl-num', text: 'Level ' + L.id }), el('h1', { text: L.name })));
     var progress = el('div', { class: 'mastery' },
-      el('div', { class: 'xpbar' }, el('div', { style: { width: mastery + '%' } })),
-      el('span', { class: 'muted small', text: mastery + '% of ' + ids.length + ' cards mastered' }));
+      el('div', { class: 'xpbar' }, el('div', { style: { width: (progression.done.length * 100 / progression.total) + '%' } })),
+      el('span', { class: 'muted small', text: progression.done.length + ' of ' + progression.total + ' modules completed' }));
+    var study = el('a', { class: 'daily study-link', href: '#/study/' + L.id + (!piles.learning.length ? '/confident' : '') },
+      el('span', { class: 'mix-symbol' }, icon('flash')),
+      el('div', {}, el('strong', { text: 'Flash Cards' }), el('div', { class: 'muted small',
+        text: piles.learning.length + ' learning · ' + piles.confident.length + ' confident' })), icon('right'));
     var grid = el('section', { class: 'mode-grid' });
     MODES.forEach(function (m) {
-      grid.appendChild(el('a', { class: 'mode-tile', href: '#/play/' + m.key + '/' + L.id, style: { '--mode': m.color } },
-        icon(m.key), el('strong', { text: m.name }), el('span', { class: 'muted small', text: m.desc })));
+      var done = progression.done.indexOf(m.key) >= 0;
+      grid.appendChild(el('a', { class: 'mode-tile' + (done ? ' completed' : ''), href: '#/play/' + m.key + '/' + L.id, style: { '--mode': m.color } },
+        icon(m.key), el('strong', { text: m.name }), el('span', { class: 'small ' + (done ? 'done-label' : 'muted'),
+          text: done ? '✓ Completed' : m.desc })));
     });
     var next = FB.content.level(L.id + 1);
-    var test = el('a', { class: 'test-tile', href: '#/play/test/' + L.id }, icon('trophy'),
-      el('div', {}, el('strong', { text: 'Level Test' }),
-        el('div', { class: 'muted small', text: L.test.count + ' questions. Score ' + Math.round(L.test.pass * 100) + '% to ' + (next ? 'unlock ' + next.name : 'pass') + '.' })),
-      el('span', { class: 'stars', 'aria-label': stars + ' stars' }, [1, 2, 3].map(function (n) { return el('span', { class: n <= stars ? 'on' : '', text: '★' }); })));
+    var test = el(progression.ready ? 'a' : 'div', { class: 'test-tile' + (progression.ready ? '' : ' locked'),
+      href: progression.ready ? '#/play/test/' + L.id : null }, icon(progression.ready ? 'trophy' : 'lock'),
+      el('div', {}, el('strong', { text: 'Level Test' + (progression.ready ? '' : ' locked') }),
+        el('div', { class: 'muted small', text: progression.ready
+          ? L.test.count + ' questions. Score ' + Math.round(L.test.pass * 100) + '% to ' + (next ? 'unlock ' + next.name : 'pass') + '.'
+          : 'Finish one round in each of the five question modules. Any score counts.' })),
+      stars || progression.ready ? el('span', { class: 'stars', 'aria-label': stars + ' stars' }, [1, 2, 3].map(function (n) {
+        return el('span', { class: n <= stars ? 'on' : '', text: '★' });
+      })) : null);
     var learn = el('details', { class: 'outline' },
       el('summary', { text: 'What you’ll learn' }),
       el('ul', {}, L.learn.map(function (x) { return el('li', { text: x }); })));
-    U.clear(root).appendChild(el('main', { class: 'screen level', style: { '--lvl': L.color } }, head, progress, lesson(id),
-      el('h2', { class: 'section-title', text: 'Practice' }), grid, test, learn));
+    U.clear(root).appendChild(el('main', { class: 'screen level', style: { '--lvl': L.color } }, head, progress, lesson(id), study,
+      el('h2', { class: 'module-title', text: 'Question modules' }),
+      el('p', { class: 'muted small module-help', text: progression.ready ? 'All five complete. Your test is open.' : 'Finish one round of each to unlock the test.' }), grid, test, learn));
   };
 
   FB.screens.MODES = MODES;

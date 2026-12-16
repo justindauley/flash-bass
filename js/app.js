@@ -3,7 +3,8 @@
  * Routes:
  *   #/                 home
  *   #/level/N          level N
- *   #/play/MODE/N      start a session (MODE: flash mc match fill tap ear test mix)
+ *   #/study/N          independent flash card piles (append /confident for the second pile)
+ *   #/play/MODE/N      start a session (MODE: mc match fill tap ear test mix)
  *   #/explore          fretboard explorer
  *   #/glossary         glossary
  *   #/settings         settings
@@ -11,7 +12,7 @@
 (function () {
   'use strict';
   var FB = window.FB, U = FB.util, el = U.el;
-  FB.VERSION = '1.2.0';
+  FB.VERSION = '1.3.0';
 
   var app = document.getElementById('app');
   var nav = document.getElementById('nav');
@@ -26,16 +27,19 @@
     var parts = hash.replace(/^#\/?/, '').split('/');
     var name = parts[0] || 'home';
     FB.modes._common.bindKeys(null);
-    var inQuiz = name === 'play';
+    var inQuiz = name === 'play' || name === 'study';
     document.body.classList.toggle('in-quiz', inQuiz);
     setNav(name);
     window.scrollTo(0, 0);
     try {
       if (name === 'home') FB.screens.home(app);
       else if (name === 'level') FB.screens.level(app, parseInt(parts[1], 10));
+      else if (name === 'study') FB.study.open(app, parseInt(parts[1], 10), parts[2] === 'confident');
       else if (name === 'play') {
         var lvl = parseInt(parts[2], 10) || 1;
         if (parts[1] !== 'mix' && !FB.store.isUnlocked(lvl)) { location.hash = '#/level/' + lvl; return; }
+        if (parts[1] === 'flash') { location.replace('#/study/' + lvl); return; }
+        if (parts[1] === 'test' && !FB.store.progress(lvl).ready) { location.replace('#/level/' + lvl); return; }
         FB.engine.start(parts[1], lvl, app);
       }
       else if (name === 'explore') FB.screens.explore(app);

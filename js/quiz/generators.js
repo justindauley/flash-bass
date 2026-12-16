@@ -72,6 +72,49 @@
     return base;
   }
 
+  // Ask for either extreme. Grade against the two pitches in the order they play.
+  function compareByEar(L, midis, askHigher, pair) {
+    if (askHigher === undefined) askHigher = Math.random() < 0.5;
+    var direction = askHigher ? 'higher' : 'lower';
+    var first = askHigher ? midis[0] > midis[1] : midis[0] < midis[1];
+    var question = q({ id: pair ? 'gen-earhl-strings' : 'gen-earhl', type: 'ear', level: L.id,
+      prompt: (pair ? 'Which open string' : 'Which note') + ' sounded ' + direction + '?',
+      sound: { kind: 'seq', midis: midis, gap: 0.8 }, choices: ['First', 'Second'], answer: first ? 'First' : 'Second',
+      explain: 'The ' + (first ? 'first' : 'second') + ' note was ' + Math.abs(midis[1] - midis[0]) + ' half steps ' + direction + '.' });
+    if (pair) {
+      question.revealVisual = board(L, pair.map(function (s, i) {
+        return { s: s, f: 0, label: i + 1, cls: 'root' };
+      }), { stringLabels: false });
+      question.explain = 'You heard ' + STR[pair[0]].name + ' first, then ' + STR[pair[1]].name +
+        '. The ' + (askHigher ? 'thinner string sounds higher.' : 'thicker string sounds lower.');
+    }
+    return question;
+  }
+
+  // Mix both directions into each comparison round, keeping a single mastery ID per ordered pair.
+  // The level test and Daily Mix call the same generators with a random direction.
+  function earRound(L, n) {
+    var compare = L.gen.ear.find(function (name) { return name === 'earHighLowString' || name === 'earHigherLower'; });
+    if (!compare) return null;
+    var other = L.gen.ear.filter(function (name) { return name !== compare; });
+    var count = Math.max(0, Math.min(n - 2, Math.floor(n / 2)));
+    var out = [], seen = {}, askHigher = Math.random() < 0.5;
+    if (compare === 'earHighLowString') {
+      // Four open strings, then six comparisons in the usual ten-question round.
+      U.pickN([0, 1, 2, 3], count).forEach(function (s) { out.push(G.earOpenString(L, s)); });
+      count = out.length;
+    }
+    for (var tries = 0; out.length < n && tries < n * 12; tries++) {
+      var comparing = out.length >= count;
+      var item = comparing ? G[compare](L, askHigher) : G[U.pick(other)](L);
+      if (seen[item.id]) continue;
+      seen[item.id] = true;
+      out.push(item);
+      if (comparing) askHigher = !askHigher;
+    }
+    return U.shuffle(out);
+  }
+
   var G = {
     // ---------------- Level 1 ----------------
     partSpot: function (L) {
@@ -119,22 +162,19 @@
         explain: 'Open strings sit left of the nut. ' + STR[s].name + ' is the ' + STR[s].gauge + ' string.' });
     },
 
-    earOpenString: function (L) {
-      var s = U.randInt(0, 3);
+    earOpenString: function (L, s) {
+      if (s === undefined) s = U.randInt(0, 3);
       return q({ id: 'gen-earopen-' + s, type: 'ear', level: L.id, prompt: 'Which open string is this?',
-        sub: 'Tip: tap "Reference" to hear E A D G first.', sound: { kind: 'pos', s: s, f: 0 },
-        reference: { kind: 'seq', midis: OPEN_MIDIS.slice(), gap: 0.6, label: OPEN_NAMES.join(' ') },
+        sub: 'Compare it with the four open strings.', sound: { kind: 'pos', s: s, f: 0 },
+        reference: { kind: 'seq', midis: OPEN_MIDIS.slice(), gap: 0.6, label: 'thickest to thinnest' },
         choices: OPEN_NAMES.slice(), answer: STR[s].name,
-        explain: 'That was the open ' + strName(s) + '.' });
+        revealVisual: board(L, [{ s: s, f: 0, cls: 'good' }], { stringLabels: false }),
+        explain: 'That was the open ' + strName(s) + ', the ' + STR[s].gauge + ' string.' });
     },
 
-    earHighLowString: function (L) {
+    earHighLowString: function (L, askHigher) {
       var pair = U.pickN([0, 1, 2, 3], 2);
-      var hiFirst = STR[pair[0]].midi > STR[pair[1]].midi;
-      return q({ id: 'gen-earhl-strings', type: 'ear', level: L.id, prompt: 'Two open strings. Which one was higher?',
-        sound: { kind: 'seq', midis: [STR[pair[0]].midi, STR[pair[1]].midi], gap: 0.8 },
-        choices: ['First', 'Second'], answer: hiFirst ? 'First' : 'Second',
-        explain: 'You heard ' + STR[pair[0]].name + ' then ' + STR[pair[1]].name + '. Thinner strings sound higher.' });
+      return compareByEar(L, pair.map(function (s) { return STR[s].midi; }), askHigher, pair);
     },
 
     // ---------------- Level 2 ----------------
@@ -236,13 +276,10 @@
         explain: 'There are ' + targets.length + ' places to play ' + T.labelOf(pc) + ' here. All of them are now shown.' });
     },
 
-    earHigherLower: function (L) {
+    earHigherLower: function (L, askHigher) {
       var d = U.randInt(2, 7) * (Math.random() < 0.5 ? 1 : -1);
       var a = U.randInt(STR[0].midi - Math.min(0, d), T.midiAt(3, 12) - Math.max(0, d));
-      var b = a + d;
-      return q({ id: 'gen-earhl', type: 'ear', level: L.id, prompt: 'Was the second note higher or lower?',
-        sound: { kind: 'seq', midis: [a, b], gap: 0.8 }, choices: ['Higher', 'Lower'], answer: d > 0 ? 'Higher' : 'Lower',
-        explain: 'The second note was ' + Math.abs(d) + ' half steps ' + (d > 0 ? 'higher' : 'lower') + '.' });
+      return compareByEar(L, [a, a + d], askHigher);
     },
 
     earSameDifferent: function (L) {
@@ -492,5 +529,6 @@
 
   FB.gen = FB.gen || {};
   FB.gen.GENERATORS = G;
+  FB.gen.earRound = earRound;
   FB.gen.noteChoices = noteChoices;
 })();

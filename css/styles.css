@@ -352,11 +352,10 @@ a.level-node:active, .daily:active, .mode-tile:active, .test-tile:active { trans
 .face .visual { width: 100%; }
 .flash-actions { margin-top: 14px; display: flex; justify-content: center; }
 .flash-actions > .btn { width: 100%; }
-.rate-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%; }
+.rate-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
 .rate-row[hidden] { display: none; }
 .rate.again { border-color: var(--bad); }
 .rate.good { border-color: var(--info); }
-.rate.easy { border-color: var(--good); }
 
 /* ---------- Matching ---------- */
 .match-grid { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 10px; }
@@ -479,4 +478,38 @@ input, button, select, summary { touch-action: manipulation; }
 @keyframes flicker { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.1) rotate(3deg); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Level practice and the independent study deck */
+.study-link .mix-symbol { background: #483130; color: #ffb581; }
+.study-link strong { display: flex; align-items: center; gap: 9px; }
+.study-link strong::after { content: "Study"; font-weight: 600; font-size: .77rem; color: #ffb581; }
+.module-title { font-size: 1.12rem; letter-spacing: -.02em; margin: 19px 0 4px; }
+.module-help { margin: 0 0 12px; }
+.mode-tile.completed { border-color: #39715b; }
+.module-done, .done-label { color: var(--good); font-weight: 700; }
+.module-done { background: #183933; border-radius: 14px; padding: 12px; margin: 12px 0; }
+.test-tile.locked { background: var(--bg2); border-color: var(--line); }
+.test-tile.locked > .glyph { color: var(--muted); }
+.mode-tile:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: auto auto 1fr; gap: 10px; align-items: center; }
+.mode-tile:last-child .glyph { margin: 0; }
+.mode-tile:last-child span { text-align: right; }
+.pile-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 10px; }
+.pile-tabs .btn { font-size: .96rem; padding-inline: 5px; color: var(--muted); background: var(--bg2); }
+.pile-tabs b { background: #ffffff14; padding: 1px 7px; border-radius: 14px; }
+.pile-tabs [aria-current] { color: var(--text); border-color: var(--accent); background: #402c33; }
+.pile-tabs [aria-current]:last-child { border-color: var(--info); background: #16393b; }
+.study .rate-row .btn { padding-inline: 6px; }
+.study .rate.again { border-color: var(--accent); }
+.study .rate.good { color: var(--bg); background: var(--info); }
+.study .flash-actions { position: sticky; bottom: 0; padding-block: 10px max(10px, env(safe-area-inset-bottom)); background: var(--bg); margin-top: 4px; z-index: 2; }
+.study .face { min-height: 290px; padding: 16px; }
+.study .card-main { font-size: 1.56rem; line-height: 1.18; }
+.study .q-hint { margin-top: 2px; }
+.study-table { width: 100%; font-size: .95rem; }
+.study-table > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 2px; border-top: 1px solid #ffffff20; }
+.study-table b { color: var(--info); }
+.study-end { margin-top: 22px; padding: 24px 16px; }
+@media (min-width: 700px) {
+  .mode-grid .mode-tile:last-child { grid-column: 2 / -1; }
 }

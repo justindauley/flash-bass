@@ -1,7 +1,7 @@
 /* Flash Bass - builder.js
  * Builds a list of questions for a session.
  *   FB.gen.build(mode, levelId) -> [question, ...]
- * Modes: flash | mc | match | fill | tap | ear | test | mix
+ * Modes: mc | match | fill | tap | ear | test | mix
  * Authored cards (js/content) become questions here; generated ones come from generators.js.
  * Weak items (low Leitner box in FB.store) are picked first, so practice targets mistakes.
  */
@@ -9,11 +9,13 @@
   'use strict';
   var FB = window.FB, U = FB.util, G = FB.gen.GENERATORS;
 
-  var COUNTS = { flash: 12, mc: 10, fill: 8, tap: 10, ear: 10, match: 3, mix: 12 };
+  var COUNTS = { mc: 10, fill: 8, tap: 10, ear: 10, match: 3, mix: 12 };
+
+  function playingCard(c) { return c.deck !== 'history' && c.deck !== 'gear'; }
 
   /** Authored cards at exactly this level, or up to it. */
   function cardsAt(levelId, upTo) {
-    return FB.content.cards.filter(function (c) { return upTo ? c.level <= levelId : c.level === levelId; });
+    return FB.content.cards.filter(function (c) { return playingCard(c) && (upTo ? c.level <= levelId : c.level === levelId); });
   }
 
   /** Sort weakest first (lowest box, then least seen), with a little randomness. */
@@ -40,7 +42,7 @@
     }
     // Term card: ask either "which term means X?" or "what does TERM mean?"
     function fairPeer(c) {
-      if (c.kind !== 'term' || c.id === card.id || c.short === card.short) return false;
+      if (!playingCard(c) || c.kind !== 'term' || c.id === card.id || c.short === card.short) return false;
       // The broader definition can describe the narrower term too.
       return !((card.id === 'th-chord' && c.id === 'th-triad') ||
         (card.id === 'th-triad' && c.id === 'th-chord'));
@@ -68,10 +70,6 @@
       accept: card.fill.answers, answerType: 'text', answer: card.fill.answers[0],
       explain: card.back, tip: card.tip, revealVisual: card.visual, revealSound: card.sound
     };
-  }
-
-  function flashFromCard(card) {
-    return { id: card.id, type: 'flash', level: card.level, card: card };
   }
 
   /** One matching board: 5 term cards with distinct fronts and meanings. */
@@ -127,10 +125,7 @@
     var here = cardsAt(L.id), below = cardsAt(L.id - 1, true);
     var n = COUNTS[mode] || 10, list = [];
 
-    if (mode === 'flash') {
-      var fc = weakFirst(here).slice(0, n - 2).concat(U.pickN(below, 2));
-      list = U.shuffle(fc).map(flashFromCard);
-    } else if (mode === 'mc') {
+    if (mode === 'mc') {
       var authored = weakFirst(here.filter(function (c) { return c.kind === 'term' || c.kind === 'qa'; })).slice(0, Math.ceil(n / 2)).map(mcFromCard);
       list = U.shuffle(authored.concat(genFrom(L, L.gen.mc, n - authored.length)));
     } else if (mode === 'fill') {
@@ -139,7 +134,7 @@
     } else if (mode === 'tap') {
       list = genFrom(L, L.gen.tap, n);
     } else if (mode === 'ear') {
-      list = genFrom(L, L.gen.ear, n);
+      list = FB.gen.earRound(L, n) || genFrom(L, L.gen.ear, n);
     } else if (mode === 'match') {
       var pool = here.length >= 8 ? here : here.concat(below);
       for (var b = 0; b < n; b++) {
@@ -168,7 +163,7 @@
   function buildMix(n) {
     var levels = FB.content.levels.filter(function (l) { return FB.store.isUnlocked(l.id); });
     var maxLvl = levels[levels.length - 1].id;
-    var cards = weakFirst(FB.content.cards.filter(function (c) { return c.level <= maxLvl; })).slice(0, Math.ceil(n / 2));
+    var cards = weakFirst(cardsAt(maxLvl, true)).slice(0, Math.ceil(n / 2));
     var list = cards.map(function (c) { return c.fill && Math.random() < 0.3 ? fillFromCard(c) : mcFromCard(c); });
     for (var tries = 0; list.length < n && tries < n * 6; tries++) {
       var L = Math.random() < 0.5 ? levels[levels.length - 1] : U.pick(levels);
