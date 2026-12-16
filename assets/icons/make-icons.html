@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flash Bass icon maker</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #14121c; color: #eee; padding: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; font-size: 12px; }
+  canvas { display: block; margin: 0 auto 4px; }
+  pre { display: none; }
+</style>
+</head>
+<body>
+<!--
+  Flash Bass install icons: original art, drawn in code (no downloaded assets).
+  How to rebuild: open this page in Chrome or Edge. It draws every icon on a canvas and
+  shows a preview plus a "Save" link for each PNG. Save them into this folder with the
+  same names. Headless export: run Chrome with --dump-dom on this page and decode the
+  base64 text inside each <pre id="png-..."> element.
+  The mark: an orange bass pick with a lightning bolt cut out of it, on a dark indigo field.
+  Full-bleed square, solid background, no corner rounding (iPhone and Android round it
+  themselves) and no text, so it stays readable at small sizes.
+-->
+<h1>Flash Bass icons</h1>
+<div class="row" id="previews"></div>
+<div id="data"></div>
+<script>
+window.onerror = function (m, s, l) { document.title = 'ERROR: ' + m + ' line ' + l; };
+(function () {
+  'use strict';
+  var BG = '#221a52';     // dark indigo field (solid, every pixel)
+  var PICK = '#ff7a45';   // Flash Bass orange
+  // Original paths on a 100 x 100 grid. Pick: rounded triangle, point down.
+  var PICK_PATH = 'M50 8 C74 8 94 12 94 28 C94 50 66 82 56 92 C52 96 48 96 44 92 C34 82 6 50 6 28 C6 12 26 8 50 8 Z';
+  // Lightning bolt, cut out of the pick in the background colour.
+  var BOLT_PATH = 'M60 16 L31 55 L47 55 L41 82 L71 42 L54 42 L65 16 Z';
+  var PICK_W = 88;        // pick width in grid units (x 6 to 94)
+  var CENTER_Y = 50;      // grid y placed at the canvas centre (pick looks centred)
+
+  // name, pixel size, pick width as a share of the icon
+  var ICONS = [
+    { name: 'apple-touch-icon-180.png', size: 180, share: 0.70 },
+    { name: 'icon-192.png', size: 192, share: 0.72 },
+    { name: 'icon-512.png', size: 512, share: 0.72 },
+    // Maskable: launchers may crop to a circle of 80% diameter; keep the mark well inside.
+    { name: 'icon-maskable-512.png', size: 512, share: 0.56 }
+  ];
+
+  function draw(size, share) {
+    var c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    var x = c.getContext('2d');
+    x.fillStyle = BG;
+    x.fillRect(0, 0, size, size);
+    var k = share * size / PICK_W;
+    x.save();
+    x.translate(size / 2, size / 2);
+    x.scale(k, k);
+    x.translate(-50, -CENTER_Y);
+    x.fillStyle = PICK;
+    x.fill(new Path2D(PICK_PATH));
+    x.fillStyle = BG;
+    x.fill(new Path2D(BOLT_PATH));
+    x.restore();
+    return c;
+  }
+
+  var previews = document.getElementById('previews'), data = document.getElementById('data');
+  ICONS.forEach(function (ic) {
+    var c = draw(ic.size, ic.share), url = c.toDataURL('image/png');
+    var f = document.createElement('figure');
+    var show = draw(ic.size, ic.share);
+    show.style.width = Math.min(ic.size, 180) + 'px';
+    f.appendChild(show);
+    var a = document.createElement('a');
+    a.href = url; a.download = ic.name; a.textContent = 'Save ' + ic.name;
+    f.appendChild(a);
+    previews.appendChild(f);
+    var pre = document.createElement('pre');
+    pre.id = 'png-' + ic.name;
+    pre.textContent = url.replace(/^data:image\/png;base64,/, '');
+    data.appendChild(pre);
+  });
+  document.title = 'DONE ' + ICONS.length + ' icons';
+  // Small-size legibility preview (what a launcher or tab may show).
+  [48, 32].forEach(function (s) {
+    var f = document.createElement('figure');
+    f.appendChild(draw(s, 0.72));
+    f.appendChild(document.createTextNode(s + ' px'));
+    previews.appendChild(f);
+  });
+})();
+</script>
+</body>
+</html>

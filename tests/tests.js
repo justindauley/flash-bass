@@ -24,6 +24,128 @@
     out.appendChild(li);
   }
 
+  // ---------------- Install icons (v1.2) ----------------
+  // PNG icons for "Add to Home Screen" (iPhone apple-touch-icon, Android manifest icons).
+  // Paths are relative to the app root so they work on localhost and in the GitHub Pages
+  // subfolder (/flash-bass/). Image and file checks are async; the summary waits for them.
+  // Reading pixels and files needs http (the local server); file:// reports them as skipped.
+  var pending = [];
+  var ICON_BG = [0x22, 0x1a, 0x52]; // dark indigo field, see assets/icons/make-icons.html
+  var ICON_FILES = [
+    { src: 'assets/icons/apple-touch-icon-180.png', size: 180, use: 'apple' },
+    { src: 'assets/icons/icon-192.png', size: 192, use: 'any' },
+    { src: 'assets/icons/icon-512.png', size: 512, use: 'any' },
+    { src: 'assets/icons/icon-maskable-512.png', size: 512, use: 'maskable' }
+  ];
+  var PAGES_ROOT = 'https://justindauley.github.io/flash-bass/';
+  var APP_ROOT = new URL('../', location.href).href;
+  var HTTP = /^https?:$/.test(location.protocol);
+
+  function asyncSection(name, run) {
+    var n = 0, bad = 0, timer;
+    function check(cond, msg) { n++; if (!cond) bad++; ok(cond, name + ': ' + msg); }
+    var li = document.createElement('li');
+    li.textContent = 'wait ' + name;
+    out.appendChild(li);
+    var timeout = new Promise(function (res, rej) { timer = setTimeout(function () { rej(new Error('timed out after 8 s')); }, 8000); });
+    pending.push(Promise.race([Promise.resolve().then(function () { return run(check); }), timeout])
+      .catch(function (e) { check(false, 'threw: ' + e.message); })
+      .then(function (note) {
+        clearTimeout(timer);
+        li.className = bad ? 'fail' : 'pass';
+        li.textContent = (bad ? 'FAIL ' : 'ok   ') + name + ' (' + n + ' checks' + (typeof note === 'string' ? '; ' + note : '') + ')';
+      }));
+  }
+
+  section('icons: paths are local and work in the Pages subfolder', function () {
+    ICON_FILES.forEach(function (ic) {
+      ok(/^assets\/icons\/[a-z0-9-]+\.png$/.test(ic.src), ic.src + ' is a plain relative path');
+      ok(new URL(ic.src, PAGES_ROOT).href === PAGES_ROOT + ic.src, ic.src + ' stays inside /flash-bass/ on Pages');
+      ok(new URL(ic.src, APP_ROOT).href === APP_ROOT + ic.src, ic.src + ' resolves inside this checkout');
+    });
+  });
+
+  asyncSection('icons: real PNG sizes and solid backgrounds', function (check) {
+    function isBg(px, i) {
+      return px[i + 3] === 255 && Math.abs(px[i] - ICON_BG[0]) <= 3 && Math.abs(px[i + 1] - ICON_BG[1]) <= 3 && Math.abs(px[i + 2] - ICON_BG[2]) <= 3;
+    }
+    return Promise.all(ICON_FILES.map(function (ic) {
+      return new Promise(function (res, rej) {
+        var img = new Image();
+        img.onload = function () { res(img); };
+        img.onerror = function () { rej(new Error(ic.src + ' did not load')); };
+        img.src = APP_ROOT + ic.src;
+      }).then(function (img) {
+        var S = ic.size;
+        check(img.naturalWidth === S && img.naturalHeight === S, ic.src + ' is ' + S + 'x' + S + ' (got ' + img.naturalWidth + 'x' + img.naturalHeight + ')');
+        var c = document.createElement('canvas');
+        c.width = S; c.height = S;
+        var g = c.getContext('2d');
+        g.drawImage(img, 0, 0);
+        var px;
+        try { px = g.getImageData(0, 0, S, S).data; } catch (e) { return 'pixel checks skipped: file:// blocks reading pixels, use the local server'; }
+        var opaque = true, border = true, inSafe = true, orange = 0, R = S * 0.4; // maskable safe zone: centred circle, 80% wide
+        for (var y = 0; y < S; y++) {
+          for (var x = 0; x < S; x++) {
+            var i = (y * S + x) * 4;
+            if (px[i + 3] !== 255) opaque = false;
+            if ((x < 4 || y < 4 || x >= S - 4 || y >= S - 4) && !isBg(px, i)) border = false;
+            if (ic.use === 'maskable') {
+              var dx = x + 0.5 - S / 2, dy = y + 0.5 - S / 2;
+              if (dx * dx + dy * dy > R * R && !isBg(px, i)) inSafe = false;
+            }
+            if (px[i] > 200 && px[i + 1] > 80 && px[i + 1] < 170 && px[i + 2] < 120) orange++;
+          }
+        }
+        check(opaque, ic.src + ' has no transparent pixels');
+        check(border, ic.src + ' has a solid indigo edge and square corners (no baked-in rounding)');
+        check(orange / (S * S) > 0.08, ic.src + ' orange mark is big enough (' + Math.round(100 * orange / (S * S)) + '% of the icon)');
+        if (ic.use === 'maskable') check(inSafe, ic.src + ' keeps the mark inside the maskable safe circle');
+      });
+    })).then(function (notes) { return notes.filter(Boolean)[0]; });
+  });
+
+  asyncSection('icons: wired in index.html, manifest and sw.js', function (check) {
+    if (!HTTP) return 'file checks skipped: file:// cannot read files, use the local server';
+    function get(p) {
+      return fetch(APP_ROOT + p, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(p + ' returned ' + r.status); return r.text(); });
+    }
+    return Promise.all([get('index.html'), get('manifest.webmanifest'), get('sw.js')]).then(function (t) {
+      var doc = new DOMParser().parseFromString(t[0], 'text/html'), man = JSON.parse(t[1]), sw = t[2];
+      var touch = doc.querySelectorAll('link[rel="apple-touch-icon"]');
+      check(touch.length === 1, 'exactly one apple-touch-icon link (got ' + touch.length + ')');
+      var th = touch.length ? touch[0].getAttribute('href') : '';
+      check(th === ICON_FILES[0].src, 'apple-touch-icon points at ' + ICON_FILES[0].src + ' (got ' + th + ')');
+      check(touch.length > 0 && touch[0].getAttribute('sizes') === '180x180', 'apple-touch-icon says sizes 180x180');
+      check(!!doc.querySelector('link[rel="icon"][href="assets/icon.svg"]'), 'SVG favicon fallback kept in index.html');
+      var icons = man.icons || [];
+      check(icons.some(function (i) { return i.src === 'assets/icon.svg' && i.type === 'image/svg+xml'; }), 'manifest keeps the SVG fallback');
+      ICON_FILES.slice(1).forEach(function (ic) {
+        var m = icons.filter(function (i) { return i.src === ic.src; })[0];
+        check(!!m && m.sizes === ic.size + 'x' + ic.size && m.type === 'image/png' && m.purpose === ic.use, 'manifest lists ' + ic.src + ' as ' + ic.size + 'x' + ic.size + ' ' + ic.use);
+      });
+      icons.map(function (i) { return i.src; }).concat([th]).forEach(function (p) {
+        check(!/^(\/|[a-z]+:|\.\.)/i.test(p), p + ' is relative (works in the /flash-bass/ Pages subfolder)');
+        check(new URL(p, PAGES_ROOT).href.indexOf(PAGES_ROOT) === 0, p + ' resolves inside /flash-bass/ on Pages');
+      });
+      var files = (sw.match(/var FILES = \[([\s\S]*?)\];/) || [])[1] || '';
+      // A merged build needs the interface art, all screens and the install icons offline.
+      var shell = Array.prototype.map.call(doc.querySelectorAll('script[src],link[rel="stylesheet"],link[rel="manifest"]'), function (tag) {
+        return tag.getAttribute('src') || tag.getAttribute('href');
+      });
+      check(new Set(shell).size === shell.length, 'each app script and stylesheet loads once');
+      shell.forEach(function (p) { check(files.indexOf("'./" + p + "'") !== -1, 'app shell cached: ' + p); });
+      ['core/art', 'screens/home', 'screens/level', 'screens/explore'].forEach(function (module) {
+        var p = 'js/' + module + '.js';
+        check(shell.indexOf(p) !== -1, 'app includes ' + p);
+        check(document.querySelectorAll('script[src="../' + p + '"]').length === 1, 'tests include ' + p + ' once');
+      });
+      ICON_FILES.forEach(function (ic) { check(files.indexOf("'./" + ic.src + "'") !== -1, 'sw.js FILES caches ' + ic.src); });
+      check(files.indexOf("'./assets/icon.svg'") !== -1, 'sw.js FILES still caches the SVG fallback');
+      check(/var CACHE = 'flashbass-[^']+';/.test(sw), 'sw.js CACHE keeps the flashbass- prefix');
+    });
+  });
+
   // ---------------- Theory ----------------
   section('theory: open strings and frets', function () {
     eq([0, 1, 2, 3].map(function (s) { return T.nameOf(T.midiAt(s, 0)); }), ['E', 'A', 'D', 'G'], 'open strings');
@@ -772,16 +894,20 @@
   });
 
   // ---------------- Summary ----------------
-  var sum = document.getElementById('summary');
-  if (failed) {
-    sum.className = 'fail';
-    sum.textContent = 'FAIL: ' + failed + ' of ' + total + ' checks failed';
-    var uniq = Array.from(new Set(fails)).slice(0, 60);
-    uniq.forEach(function (f) { var li = document.createElement('li'); li.className = 'fail'; li.textContent = f; out.appendChild(li); });
-  } else {
-    sum.className = 'pass';
-    sum.textContent = 'PASS: all ' + total + ' checks passed';
+  // Waits for the async icon checks above (they time out after 8 s, so this always finishes).
+  function finish() {
+    var sum = document.getElementById('summary');
+    if (failed) {
+      sum.className = 'fail';
+      sum.textContent = 'FAIL: ' + failed + ' of ' + total + ' checks failed';
+      var uniq = Array.from(new Set(fails)).slice(0, 60);
+      uniq.forEach(function (f) { var li = document.createElement('li'); li.className = 'fail'; li.textContent = f; out.appendChild(li); });
+    } else {
+      sum.className = 'pass';
+      sum.textContent = 'PASS: all ' + total + ' checks passed';
+    }
+    document.title = (failed ? 'FAIL (' + failed + ' of ' + total + ')' : 'PASS (' + total + ' checks)');
+    window.TEST_RESULTS = { total: total, failed: failed, fails: Array.from(new Set(fails)) };
   }
-  document.title = (failed ? 'FAIL (' + failed + ' of ' + total + ')' : 'PASS (' + total + ' checks)');
-  window.TEST_RESULTS = { total: total, failed: failed, fails: Array.from(new Set(fails)) };
+  Promise.all(pending).then(finish);
 })();
