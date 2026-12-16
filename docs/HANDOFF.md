@@ -4,6 +4,18 @@ Newest first. Format from AGENTS.md section 8. Keep each entry under 15 lines.
 
 ---
 
+## 2026-12-15: published to GitHub Pages (Claude)
+
+- **Done:** Installed GitHub CLI (owner OK), owner signed in. Removed AGENTS.md and the personal email from all commits before publishing (owner OK), added AGENTS.md to `.gitignore`, set a no-reply commit email in the local git config. Created public repo https://github.com/justindauley/flash-bass and turned on Pages from `main` /. Docs updated (README, DECISIONS, ROADMAP).
+- **Checked:** Pages build "built" in about 35 s, https enforced. Live app and live `tests/index.html` load (tests PASS, 103,730 checks). `AGENTS.md` URL returns 404. No sensitive text in any commit (searched all commits).
+- **Not checked:** offline mode on the live site. The preview browser refused to register the service worker ("unknown error when fetching the script") even though `sw.js` serves fine (200, JavaScript type) and registered fine on localhost. Likely a preview-browser limit. Owner should test on a real phone.
+- **Money impact:** none.
+- **Needs your decision:** none.
+- **Later:** iPhone home-screen icon needs a PNG (only SVG now).
+- **Next:** owner opens the live link on their phone, adds it to the home screen, plays Level 1.
+
+---
+
 ## 2026-12-15: v1.0.0 built (Claude, builder)
 
 - **Done:** Whole app from scratch. 5 levels, 6 modes + Level Test + Daily Mix, Explorer, Glossary, Settings, XP/ranks/streaks, synthesized audio, SVG diagrams, offline support. 123 authored cards. Files: see README folder map.

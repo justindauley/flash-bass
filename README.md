@@ -6,6 +6,13 @@ A phone-friendly web app that teaches a beginner the 4-string electric bass: par
 
 ## Run it
 
+**Live site (phone or any browser):** https://justindauley.github.io/flash-bass/
+On your phone, open it and choose "Add to Home Screen" (Safari: Share button; Chrome: menu) to get an app icon.
+
+**Publish an update:** commit, then `git push`. GitHub Pages rebuilds in about a minute. If you added, renamed or removed a file, update `FILES` and bump `CACHE` in `sw.js` first, or phones may keep the old version.
+
+**On this PC:**
+
 1. Double-click `start-flash-bass.bat`. It opens http://localhost:8765/ in your browser. Close the black window to stop.
 2. Or open `index.html` directly in Chrome or Edge. Everything except offline mode should work this way (not yet checked, see `docs/HANDOFF.md`).
 3. Run the tests: with the app running, open http://localhost:8765/tests/index.html. The page title says PASS or FAIL.

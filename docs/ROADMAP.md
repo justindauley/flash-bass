@@ -26,9 +26,6 @@ How: `navigator.mediaDevices.getUserMedia({audio: true})` into an `AnalyserNode`
 - **More levels**: slap patterns, walking bass, modes, song structure.
 - **Real recorded samples** as an optional sound pack (needs licensing check and owner OK to download).
 
-## Hosting options (owner decision pending)
+## Hosting (done 2026-12-15)
 
-| Option | Effort | Notes |
-|---|---|---|
-| GitHub Pages (recommended) | About 15 minutes | Free, https (needed for Phase 2 mic), works anywhere. Needs a GitHub account. Publishing needs the owner's OK. |
-| Local Wi-Fi | About 5 minutes | Run the server on the PC with `--bind 0.0.0.0`, open `http://<PC IP>:8765` on the phone. PC must be on. Windows firewall will ask. Mic won't work (not https). |
+GitHub Pages: https://justindauley.github.io/flash-bass/ (https, so Phase 2 mic access will work). Updates: `git push` to `main`. See README "Publish an update".

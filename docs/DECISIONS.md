@@ -2,6 +2,15 @@
 
 Owner decisions. Newest first. Add a line when the owner decides something; don't re-ask settled questions.
 
+## 2026-12-15 (hosting)
+
+| Decision | Choice | Notes |
+|---|---|---|
+| Hosting | **GitHub Pages** | Live at https://justindauley.github.io/flash-bass/ from the `main` branch, root folder. Repo: https://github.com/justindauley/flash-bass (public; free Pages needs public). |
+| What's public | **App + docs + tests** | `AGENTS.md` is never uploaded (it's in `.gitignore`; it stays in the local folder). |
+| Commit email | **GitHub no-reply address** | Set in this repo's local git config so the owner's personal email isn't published. The 5 pre-publish commits were rewritten to remove AGENTS.md and the personal email (owner approved; nothing had been pushed). |
+| GitHub access | **GitHub CLI** (`gh`), installed with winget | Owner signed in once (`gh auth login`); git pushes use those credentials. |
+
 ## 2026-12-15 (project start)
 
 | Decision | Choice | Notes |
@@ -11,4 +20,4 @@ Owner decisions. Newest first. Add a line when the owner decides something; don'
 | Mic listening (play your real bass, app checks the note) | **Phase 2** | Build after v1 is solid and the owner can test with a real bass. See `docs/ROADMAP.md`. |
 | Player | **Right-handed, brand new** | Diagrams are right-handed (G string on top, nut on the left, tab orientation). Left-handed mirroring is a Later item. Level 1 starts from zero. |
 | Platform | Phone-friendly web app (PWA) | Plain HTML/CSS/JS, no build step. Node.js is not installed and not needed. Runs from a local Python server or straight from `index.html`. |
-| Hosting on the phone | **Not decided yet** | See "Needs your decision" in `docs/HANDOFF.md`. Publishing needs the owner's OK (AGENTS.md section 5). |
+| Hosting on the phone | Decided later the same day: GitHub Pages (see above) | Publishing still needs the owner's OK for anything beyond normal Flash Bass updates (AGENTS.md section 5). |
