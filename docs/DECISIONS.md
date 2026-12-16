@@ -2,6 +2,12 @@
 
 Owner decisions. Newest first. Add a line when the owner decides something; don't re-ask settled questions.
 
+## 2026-12-15 (after the first review)
+
+| Decision | Choice | Notes |
+|---|---|---|
+| Next builder | **Codex builds v1.2** (UI and content upgrade) | Owner's choice after Claude fixed the review items. Builder and reviewer swap: a different AI (Claude, Gemini or Grok) reviews Codex's work. Codex quick-checks Claude's v1.1.0 fixes first. |
+
 ## 2026-12-15 (hosting)
 
 | Decision | Choice | Notes |

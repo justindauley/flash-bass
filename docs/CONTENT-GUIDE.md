@@ -35,7 +35,10 @@ Every card automatically becomes a flash card, a multiple-choice question, a mat
 5. **No lyrics, no copied lesson text, no brand logos.** Brand and model names as facts are fine (Fender Precision Bass).
 6. **Theory answers come from code.** Don't write cards like "What is the 3rd fret on the E string?". Those are generated (see below). Cards teach words and ideas.
 7. **Right-handed orientation** for any fretboard or hand description.
-8. Run `tests/index.html` after editing. It checks ids, fields, lengths and that every visual renders.
+8. **Fill blanks need one fair answer.** Word the sentence so only the listed answers fit, and list every honest alternative (symbols too: `♯`, `#`, `1/2`). Say "first double dot", "on a bass with just volume and tone knobs" and so on when basses differ. Add "in 4/4" to any beat count.
+9. **Don't print the answer in the picture.** Labels and captions that give the answer away belong in feedback (`revealVisual`), not in the question's `visual`.
+10. **Teach before testing.** If a question uses a symbol or term (♭3, R, seventh chords), a card at the same or an earlier level must explain it.
+11. Run `tests/index.html` after editing. It checks ids, fields, lengths and that every visual renders.
 
 ## Visual specs
 

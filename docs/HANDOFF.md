@@ -4,6 +4,25 @@ Newest first. Format from AGENTS.md section 8. Keep each entry under 15 lines.
 
 ---
 
+## 2026-12-15: v1.1.0, review fixes and silent-notes fix (Claude)
+
+- **Done:** All 16 "Fix now" items from `docs/reviews/2026-12-15-codex.md`, plus the owner's "no sound when I press play" report. Item-by-item list: `docs/reviews/2026-12-15-claude-fixes.md`. Main files: `storage.js` (no lost progress across tabs, failed-save warning, id migration), `audio.js` + `app.js` (audio starts on a real tap, iPhone silent switch, blocked-sound warning), `engine.js` (no double scoring), `fill-blank.js` + `theory.js` + `util.js` (stricter answer checks), card wording, `sw.js`.
+- **Checked:** `tests/index.html` PASS, 103,889 checks (new sections for every fix). At 375px: Ear Training with sound off shows "Turn sound on", then plays; audio state "running" after one tap; F♭ for E gives "Same sound, different name"; behind-the-fret picture fixed. No console errors.
+- **Not checked:** sound on a real phone (owner to test), offline mode on the live site.
+- **Money impact:** none (personal tool).
+- **Needs your decision:** push v1.1.0 live. Recommend yes, before Codex starts.
+- **Later:** the review's "Later" list, handed to Codex below.
+- **Next:** Codex becomes the builder for v1.2 (UI and content upgrade, owner's decision). Claude or another AI reviews Codex's work. Brief below.
+
+### Brief for the next builder (Codex, v1.2)
+
+1. Quick-check the v1.1.0 fixes first (AGENTS.md: one quick check after fixes). Report anything wrong before building.
+2. Then the Codex review's "Later" list and the older Later items from the v1.0.0 entry.
+3. Then UI and content upgrades, keeping the rules in README "For AI agents", CONTENT-GUIDE and ARCHITECTURE (no build step, computed answers, `mutate()` for saves, never wipe `flashbass.v1`).
+4. Commit locally in small steps; the owner decides when to push (pushing to `main` updates the live site).
+
+---
+
 ## 2026-12-15: published to GitHub Pages (Claude)
 
 - **Done:** Installed GitHub CLI (owner OK), owner signed in. Removed AGENTS.md and the personal email from all commits before publishing (owner OK), added AGENTS.md to `.gitignore`, set a no-reply commit email in the local git config. Created public repo https://github.com/justindauley/flash-bass and turned on Pages from `main` /. Docs updated (README, DECISIONS, ROADMAP).

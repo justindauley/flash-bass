@@ -47,13 +47,13 @@ URL #/play/MODE/LEVEL
 
 | Field | Used by | Meaning |
 |---|---|---|
-| `id` | all | Mastery tracking key. Authored: the card id. Generated: `gen-...` pattern. |
+| `id` | all | Mastery tracking key. Authored: the card id, in every mode (fill and "what part is highlighted?" questions too, since v1.1.0). Generated: `gen-...` pattern. |
 | `type` | all | `mc`, `ear`, `fill`, `tap`, `flash`, `match` |
 | `level` | all | 1-5 |
 | `prompt`, `sub` | all | Question text and an optional highlighted second line |
 | `visual` | mc, fill | Diagram spec shown with the question (see CONTENT-GUIDE "Visual specs") |
 | `choices`, `answer` | mc, ear | Strings; `answer` must be one of `choices` (tests enforce this) |
-| `accept`, `answerType` | fill | Accepted answers; `note` (any enharmonic spelling), `letter`, or `text` (one typo allowed on 5+ letter words) |
+| `accept`, `answerType`, `spelling` | fill | Accepted answers; `note` (any name of the pitch, A♯ = B♭; slash input like `A#/Bb` must all be one pitch), `letter`, or `text` (exact matches first; one typo allowed on 5+ letter words, never on numbers). `spelling: true` (scale and chord spelling) needs the exact letter: F♭ for E counts wrong with a "same sound, different name" note. |
 | `targets`, `view`, `dots`, `highlightString`, `revealAll` | tap | Correct spots `[{s,f}]`, fret range shown, reference dots |
 | `sound`, `reference` | ear | Sound spec to play; optional reference sound button |
 | `card` | flash | The authored card |
@@ -79,7 +79,10 @@ Sound specs (`js/core/audio.js` `play`): `{kind:'note', midi}`, `{kind:'pos', s,
 ```
 
 - Leitner boxes: right answer +1, wrong resets to 0. Flash card ratings: again 0, good +1, easy +2. Mastered = box 3+.
-- New fields: add them to `defaults()` in `storage.js`; `load()` merges missing keys, so old saves keep working.
+- New fields: add them to `defaults()` in `storage.js`; `readSaved()` merges missing keys, so old saves keep working.
+- **Several tabs:** every change goes through `mutate()`, which re-reads the newest save first, then applies the change and saves. The `storage` event refreshes other open tabs. Never write `state` and call `save()` directly in new code.
+- **Failed saves** (storage full or blocked) show a warning toast and retry on the next change. A save that can't be parsed is copied to `flashbass.v1.broken-<time>` before anything overwrites it.
+- **Migration (v1.1.0):** old `card:fill` and `card:spot` records are folded into the card id by `migrate()` on every load.
 - Changing the meaning of an existing field: bump to `flashbass.v2` and migrate. Don't wipe the owner's progress.
 
 ## Audio
@@ -87,11 +90,14 @@ Sound specs (`js/core/audio.js` `play`): `{kind:'note', midi}`, `{kind:'pos', s,
 - Karplus-Strong plucked string, one buffer cached per MIDI note, through a low-pass filter and compressor.
 - Tuning measured at 0-3 cents across the bass range (tests/ "audio" section).
 - "Phone speaker boost" setting plays everything an octave up, because phone speakers can't reproduce 41 Hz.
-- Browsers block sound until the first tap; `app.js` calls `FB.audio.unlock()` on the first pointer or key press.
+- Browsers block sound until a real tap. `app.js` calls `FB.audio.unlock()` on `touchend`, `click`, `pointerup` and `keydown` until audio is running (on phones a finger-down does not count). `unlock()` also plays one silent sample for older iPhones.
+- iPhone silent switch: `navigator.audioSession.type = 'playback'` (Safari 17+) lets notes play with the switch on silent.
+- If a note is requested while audio is still blocked, a toast tells the player to tap and check silent mode / volume.
+- Sound off or volume 0: Ear Training shows a "Turn sound on" button instead of the answer buttons, and Level Tests and Daily Mix replace listening questions with others (`FB.audio.isOn()`).
 
 ## Offline and updates
 
-- `sw.js` caches every file listed in `FILES`. Network first (with `cache: 'no-cache'`), cache as fallback.
+- `sw.js` caches every file listed in `FILES`. Network first (with `cache: 'no-cache'`), cache as fallback. On update it deletes only its own old caches (names starting `flashbass-`).
 - **When you add, rename or remove a file:** update `FILES` and bump `CACHE` in `sw.js`, and add the `<script>` to `index.html`.
 - The service worker only runs over http(s), not from `file://`.
 
