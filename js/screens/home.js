@@ -27,6 +27,10 @@
       el('span', { class: 'mix-symbol' }, icon('mix')),
       el('div', {}, el('strong', { text: 'Daily Mix' }), el('div', { class: 'muted small', text: 'Practice across unlocked levels' })), icon('right'));
 
+    var library = el('a', { class: 'daily library-link', href: '#/library' },
+      el('span', { class: 'mix-symbol' }, icon('library')),
+      el('div', {}, el('strong', { text: 'Bass Library' }),
+        el('div', { class: 'muted small', text: 'History, players, gear and slang' })), icon('right'));
     var path = el('section', { class: 'level-path' });
     levels.forEach(function (L) {
       var open = FB.store.isUnlocked(L.id), stars = FB.store.stars(L.id);
@@ -43,6 +47,6 @@
     });
     var title = el('div', { class: 'path-title' }, el('h2', { text: 'Your path' }),
       el('span', { class: 'muted small', text: passed + ' of ' + levels.length + ' passed' }));
-    U.clear(root).appendChild(el('main', { class: 'screen home' }, top, player, hero, mix, title, path));
+    U.clear(root).appendChild(el('main', { class: 'screen home' }, top, player, hero, mix, library, title, path));
   };
 })();

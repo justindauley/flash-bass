@@ -6,6 +6,7 @@
  *   #/study/N          independent flash card piles (append /confident for the second pile)
  *   #/play/MODE/N      start a session (MODE: mc match fill tap ear test mix)
  *   #/explore          fretboard explorer
+ *   #/library           optional history, gear and player guides
  *   #/glossary         glossary
  *   #/settings         settings
  */
@@ -43,6 +44,7 @@
         FB.engine.start(parts[1], lvl, app);
       }
       else if (name === 'explore') FB.screens.explore(app);
+      else if (name === 'library') FB.screens.library(app);
       else if (name === 'glossary') FB.screens.glossary(app);
       else if (name === 'settings') FB.screens.settings(app);
       else location.hash = '#/';

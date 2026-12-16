@@ -199,7 +199,7 @@
         el('div', { class: 'row-wrap' },
           el('h2', { class: 'section-title', style: 'margin:0', text: 'Shapes · step ' + (L.step + 1) + ' of 4' }),
           el('button', { class: 'btn ghost', type: 'button', text: '✕ Exit', 'aria-label': 'Exit the lesson', onclick: exit })),
-        el('label', { class: 'field' }, el('span', { text: 'Root' }), rootSel),
+        el('label', { class: 'field' }, el('span', { text: 'Root · the starting note for each shape' }), rootSel),
         el('div', { 'aria-live': 'polite' },
           el('h3', { class: 'q-prompt', text: st.title }),
           el('p', { text: st.text })),
@@ -258,29 +258,67 @@
       return out;
     }
 
-    function select(label, options, value, onChange) {
-      var sel = el('select', { 'aria-label': label, onchange: function () { onChange(sel.value); draw(); updateLegend(); } });
-      options.forEach(function (o) { sel.appendChild(el('option', { value: o[0], text: o[1], selected: o[0] === value })); });
-      return el('label', { class: 'field' }, el('span', { text: label }), sel);
+    // Keep a single choice for the dots. Changing it only redraws the relevant
+    // fields and dots, so the player's position on the neck stays put.
+    var fields = el('div', { class: 'explore-fields' });
+    var legend = el('p', { class: 'muted small legend', 'aria-live': 'polite' });
+
+    function select(key, label, help, options) {
+      var hint = 'explore-' + key + '-hint';
+      var sel = el('select', { 'aria-label': label, 'aria-describedby': hint, onchange: function () {
+        state[key] = sel.value;
+        refresh();
+      } });
+      options.forEach(function (o) {
+        sel.appendChild(el('option', { value: o[0], text: o[1], selected: o[0] === state[key] }));
+      });
+      fields.appendChild(el('label', { class: 'field' },
+        el('strong', { text: label }), sel, el('span', { id: hint, text: help })));
     }
 
-    var legend = el('p', { class: 'muted small legend' });
-    function updateLegend() {
+    function showFields() {
+      U.clear(fields);
+      if (state.show === 'none') return;
+      var single = state.show === 'note';
+      select('rootNote', single ? 'Note' : 'Root', single ? 'Find this note on every string.' : 'The starting note, marked in orange.',
+        ROOTS.map(function (r) { return [r, T.pretty(r)]; }));
+      if (state.show === 'scale') {
+        select('scale', 'Scale', 'Pick a pattern to play up from the root.',
+          Object.keys(T.SCALES).map(function (k) { return [k, T.SCALES[k].name]; }));
+      } else if (state.show === 'chord') {
+        select('chord', 'Chord', 'Pick the notes that sound together.',
+          Object.keys(T.CHORDS).map(function (k) { return [k, T.CHORDS[k].name]; }));
+      }
+    }
+
+    function refresh() {
+      FB.audio.stop();
+      clearTimeout(flash.t);
+      board.setDots(dots());
+      playBtn.hidden = state.show === 'none';
       if (state.show === 'none') { legend.textContent = ''; return; }
-      var notes = state.show === 'note' ? [state.rootNote] : state.show === 'scale' ? T.scaleNotes(state.rootNote, state.scale) : T.chordNotes(state.rootNote, state.chord);
-      var name = state.show === 'note' ? 'every ' + T.pretty(state.rootNote)
-        : state.show === 'scale' ? T.pretty(state.rootNote) + ' ' + T.SCALES[state.scale].name
-        : T.chordName(state.rootNote, state.chord) + ' (' + T.CHORDS[state.chord].name + ')';
-      legend.textContent = 'Showing ' + name + ': ' + notes.map(T.pretty).join(' ') + '. Orange = root. Tap the play button to hear it.';
+      if (state.show === 'note') {
+        legend.textContent = 'Play it to hear ' + T.pretty(state.rootNote) + ' in two octaves.';
+        return;
+      }
+      var scale = state.show === 'scale';
+      var notes = scale ? T.scaleNotes(state.rootNote, state.scale) : T.chordNotes(state.rootNote, state.chord);
+      var name = scale ? T.pretty(state.rootNote) + ' ' + T.SCALES[state.scale].name : T.chordName(state.rootNote, state.chord);
+      legend.textContent = name + ' · ' + notes.map(T.pretty).join(' ') + '. Play it to hear the notes one at a time.';
     }
 
+    var options = el('div', { class: 'explore-options' });
+    [['none', 'No dots'], ['note', 'One note'], ['scale', 'Scale'], ['chord', 'Chord']].forEach(function (option) {
+      var input = el('input', { type: 'radio', name: 'explore-show', value: option[0], checked: state.show === option[0],
+        onchange: function () {
+          state.show = input.value;
+          showFields();
+          refresh();
+        } });
+      options.appendChild(el('label', {}, input, el('span', { text: option[1] })));
+    });
     var controls = el('div', { class: 'explore-controls' },
-      select('Show', [['none', 'Nothing'], ['note', 'One note'], ['scale', 'A scale'], ['chord', 'A chord']], state.show, function (v) { state.show = v; }),
-      select('Root', ROOTS.map(function (r) { return [r, T.pretty(r)]; }), state.rootNote, function (v) { state.rootNote = v; }),
-      select('Scale', Object.keys(T.SCALES).map(function (k) { return [k, T.SCALES[k].name]; }), state.scale, function (v) { state.scale = v; state.show = 'scale'; syncShow(); }),
-      select('Chord', Object.keys(T.CHORDS).map(function (k) { return [k, T.CHORDS[k].name]; }), state.chord, function (v) { state.chord = v; state.show = 'chord'; syncShow(); }));
-
-    function syncShow() { controls.querySelector('select').value = state.show; }
+      el('fieldset', {}, el('legend', { text: 'What should the dots show?' }), options), fields);
 
     var namesToggle = el('label', { class: 'toggle' },
       el('input', { type: 'checkbox', checked: state.names, onchange: function (e) { state.names = e.target.checked; FB.store.setSetting('showNoteNames', state.names); board.showNames(state.names); } }),
@@ -288,7 +326,8 @@
 
     var playBtn = el('button', { class: 'btn ghost small', type: 'button', text: '▶ Play it', onclick: function () {
       if (state.show === 'none') return;
-      var base = 28 + T.mod12(T.pc(state.rootNote) - 4); // lowest root on the E string
+      var openE = T.midiAt(0, 0);
+      var base = openE + T.mod12(T.pc(state.rootNote) - openE); // lowest root on the E string
       var semis = state.show === 'note' ? [0, 12] : state.show === 'scale' ? T.SCALES[state.scale].semis.concat([12]) : T.CHORDS[state.chord].semis.concat([12]);
       FB.audio.playSeq(semis.map(function (x) { return base + x; }), 0.38);
     } });
@@ -308,7 +347,8 @@
       lessonSlot,
       boardWrap, info, el('div', { class: 'row-wrap' }, namesToggle, playBtn), controls, legend));
     draw();
-    updateLegend();
+    showFields();
+    refresh();
   };
 
   // For tests and for other screens that link here (e.g. a level page): FB.screens.explore.shapes.HASH.

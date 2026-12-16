@@ -135,7 +135,7 @@
       });
       check(new Set(shell).size === shell.length, 'each app script and stylesheet loads once');
       shell.forEach(function (p) { check(files.indexOf("'./" + p + "'") !== -1, 'app shell cached: ' + p); });
-      ['core/art', 'screens/home', 'screens/level', 'screens/explore'].forEach(function (module) {
+      ['core/art', 'screens/home', 'screens/level', 'screens/explore', 'screens/library'].forEach(function (module) {
         var p = 'js/' + module + '.js';
         check(shell.indexOf(p) !== -1, 'app includes ' + p);
         check(document.querySelectorAll('script[src="../' + p + '"]').length === 1, 'tests include ' + p + ' once');
@@ -869,6 +869,86 @@
       eq(q.revealVisual.dots.map(function (dot) { return T.midiAt(dot.s, dot.f); }), notes, 'feedback shows the played positions');
       if (q.sound.midis) eq(Array.from(reveal.querySelectorAll('.fb-dot text')).map(function (n) { return n.textContent; }), ['1', '2'], 'numbers show playback order');
     });
+  });
+
+  section('Explorer: one overlay and only the relevant choices', function () {
+    var mount = document.createElement('div');
+    var names = FB.store.settings().showNoteNames;
+    function q(sel) { return mount.querySelector(sel); }
+    function show(value, labels) {
+      q('.explore-options input[value="' + value + '"]').click();
+      eq(mount.querySelectorAll('.explore-options :checked').length, 1, 'only one radio checked');
+      eq(q('.explore-options :checked').value, value, 'radio selection ' + value);
+      var selects = mount.querySelectorAll('.explore-controls select');
+      eq(Array.prototype.map.call(selects, function (sel) { return sel.getAttribute('aria-label'); }), labels, 'fields for ' + value);
+      Array.prototype.forEach.call(selects, function (sel) {
+        var desc = q('#' + sel.getAttribute('aria-describedby'));
+        ok(desc && desc.textContent.length > 0, 'dropdown has a visible explanation');
+      });
+      eq(q('.row-wrap .btn.small').hidden, value === 'none', 'Play only with a pattern');
+    }
+    function choose(label, value) {
+      var sel = q('.explore-controls select[aria-label="' + label + '"]');
+      sel.value = value;
+      sel.dispatchEvent(new Event('change'));
+    }
+    document.body.appendChild(mount);
+    try {
+      FB.screens.explore(mount);
+      eq(mount.querySelectorAll('.explore-options input[type="radio"]').length, 4, 'four radio choices');
+      show('none', []);
+      show('note', ['Note']);
+      choose('Note', 'Bb');
+      eq(mount.querySelectorAll('.explore-board .fb-dot').length, T.positions(T.pc('Bb'), 0, 12).length, 'every B♭ is marked');
+      show('scale', ['Root', 'Scale']);
+      choose('Scale', 'major');
+      ok(q('.legend').textContent.indexOf(T.scaleNotes('Bb','major').map(T.pretty).join(' ')) >= 0, 'scale follows note selection');
+      show('chord', ['Root', 'Chord']);
+      choose('Root', 'F#');
+      choose('Chord', 'maj7');
+      ok(q('.legend').textContent.indexOf(T.chordNotes('F#','maj7').map(T.pretty).join(' ')) >= 0, 'seventh spelling follows chosen root');
+      q('.row-wrap .btn.small').click();
+      ok(!FB.audio.isOn() || FB.audio._playback().notes > 0, 'chosen overlay plays');
+      show('scale', ['Root', 'Scale']);
+      eq(q('.explore-controls [aria-label="Scale"]').value, 'major', 'scale choice kept');
+      eq(q('.explore-controls [aria-label="Root"]').value, 'F#', 'root carried across');
+      show('none', []);
+      eq(FB.audio._playback().notes, 0, 'changing overlay stops previous playback');
+      eq(mount.querySelectorAll('.explore-board .fb-dot').length, 0, 'clear highlights');
+      var toggle = q('.toggle input');
+      toggle.click();
+      eq(!!q('.explore-board .fb-names text'), !names, 'note names independent of dots');
+      eq(FB.store.settings().showNoteNames, !names, 'preference saved');
+    } finally {
+      FB.store.setSetting('showNoteNames', names);
+      FB.audio.stop();
+      mount.remove();
+    }
+  });
+
+  section('Bass Library: five optional topics, search and no scoring', function () {
+    var saved = FB.testStorage.getItem('flashbass.v1'), mount = document.createElement('div');
+    FB.screens.library(mount);
+    var topics = mount.querySelectorAll('.library-filters button');
+    var search = mount.querySelector('input[type="search"]');
+    function find(value) { search.value = value; search.dispatchEvent(new Event('input')); }
+    function rows() { return mount.querySelectorAll('.library-item'); }
+    eq(topics.length, 5, 'five library topics');
+    ['1951', 'Talking Heads', 'StingRay', 'DI box', 'In the pocket'].forEach(function (example, i) {
+      topics[i].click();
+      ok(rows().length >= 5 && mount.textContent.indexOf(example) >= 0, 'topic includes ' + example);
+      eq(topics[i].getAttribute('aria-pressed'), 'true', 'active topic announced');
+    });
+    find('METALLICA');
+    ok(mount.textContent.indexOf('Cliff Burton') >= 0, 'band leads to player from any topic');
+    find('Bela Fleck');
+    ok(mount.textContent.indexOf('Victor Wooten') >= 0, 'accent-insensitive band search');
+    find('zzznoresult');
+    eq(rows().length, 0, 'empty search');
+    topics[4].click();
+    eq(search.value, '', 'choosing a topic clears search');
+    ok(mount.querySelector('.library-body button'), 'jargon includes audio examples');
+    eq(FB.testStorage.getItem('flashbass.v1'), saved, 'library leaves progress unchanged');
   });
 
   // ---------------- Render smoke test ----------------
