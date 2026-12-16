@@ -203,6 +203,108 @@
     eq(c(textQ, 'neck'), false, 'wrong word');
     eq(c({ answerType: 'text', accept: ['nut'] }, 'nit'), false, 'no typo allowance for short words');
     eq(c({ answerType: 'letter', accept: ['D'] }, 'd'), 'exact', 'letter');
+    // Review fixes (2026-12-15, Codex review)
+    eq(c(noteQ, 'A#/Bb'), 'exact', 'two names of the same pitch');
+    eq(c(noteQ, 'A#/C'), false, 'second name is a different pitch');
+    var spellQ = { answerType: 'note', spelling: true, accept: ['E'] };
+    eq(c(spellQ, 'E'), 'exact', 'spelling: right letter');
+    eq(c(spellQ, 'Fb'), 'enharmonic', 'spelling: F flat for E is same sound, wrong name');
+    eq(c({ answerType: 'note', spelling: true, accept: ['Bb'] }, 'A#'), 'enharmonic', 'spelling: A# for Bb');
+    eq(c({ answerType: 'note', spelling: true, accept: ['F#'] }, 'Gb'), 'enharmonic', 'spelling: Gb for F#');
+    eq(c(spellQ, 'F'), false, 'spelling: wrong pitch');
+    var twelve = { answerType: 'text', accept: ['12', 'twelve'] };
+    eq(c(twelve, '12'), 'exact', '12');
+    eq(c(twelve, '1.2'), false, '1.2 is not 12');
+    eq(c(twelve, '-12'), false, '-12 is not 12');
+    eq(c(twelve, '13'), false, 'numbers get no typo allowance');
+    eq(c({ answerType: 'text', accept: ['pickups', 'pickup'] }, 'pickup'), 'exact', 'listed answer is exact, not a typo');
+    function card(id) { return FB.content.cards.filter(function (k) { return k.id === id; })[0]; }
+    function cardQ(id) { return { answerType: 'text', accept: card(id).fill.answers }; }
+    eq(c(cardQ('th-sharp'), '♯'), 'exact', 'sharp sign');
+    eq(c(cardQ('th-sharp'), '#'), 'exact', 'hash sign');
+    eq(c(cardQ('th-flat'), '♭'), 'exact', 'flat sign');
+    eq(c(cardQ('th-halfstep'), '1/2'), 'exact', '1/2 step');
+    eq(c(cardQ('part-jack'), 'socket'), 'exact', 'output socket');
+    eq(c(cardQ('gear-dropd'), 'full'), 'exact', 'full step');
+  });
+
+  section('theory: slash names must be one pitch', function () {
+    eq(T.parseNotes('A#/Bb'), ['A#', 'Bb'], 'A#/Bb');
+    eq(T.parseNotes('A#/C'), null, 'A#/C rejected');
+    eq(T.parseNote('A#/C'), null, 'parseNote rejects mixed pitches');
+    eq(T.parseNote('C#/Db'), 'C#', 'first of a valid pair');
+    eq(FB.util.norm('-12'), '-12', 'norm keeps minus sign');
+    eq(FB.util.norm('1.2'), '1.2', 'norm keeps decimal point');
+    eq(FB.util.norm('Head-stock.'), 'head stock', 'norm still drops hyphens and dots in words');
+  });
+
+  section('generators: spelling questions are marked', function () {
+    var L4 = FB.content.level(4), L5 = FB.content.level(5), G = FB.gen.GENERATORS;
+    for (var i = 0; i < 50; i++) {
+      ok(G.scaleFill(L4).spelling === true, 'scaleFill requires spelling');
+      ok(G.chordFill(L5).spelling === true, 'chordFill requires spelling');
+    }
+    // A minor-3rd shape must never send the player below fret 0.
+    for (i = 0; i < 300; i++) {
+      var tq = G.tapChordTone(L5);
+      if (tq && /minor 3rd/.test(tq.prompt) && /back two frets/.test(tq.explain)) {
+        ok(tq.dots[0].f >= 2, 'minor 3rd "back two frets" only from fret 2 up (' + tq.id + ')');
+      }
+    }
+  });
+
+  section('storage: tabs and ids never lose progress', function () {
+    var KEY = 'flashbass.v1', backup = localStorage.getItem(KEY);
+    try {
+      // An "old tab" must not overwrite progress another tab saved.
+      FB.store.reset();
+      var other = JSON.parse(localStorage.getItem(KEY));
+      other.xp = 1779; other.stats.answered = 100;
+      localStorage.setItem(KEY, JSON.stringify(other)); // simulates another tab saving
+      FB.store.setSetting('sound', false);               // this tab changes something
+      var after = JSON.parse(localStorage.getItem(KEY));
+      eq(after.xp, 1779, 'XP from the other tab kept');
+      eq(after.stats.answered, 100, 'answers from the other tab kept');
+      eq(after.settings.sound, false, 'this tab\'s change saved too');
+      // Old ":fill" and ":spot" records fold into the card id.
+      var old = { items: { 'part-neck': { box: 1, seen: 2, right: 1, last: 5, lvl: 1 },
+        'part-neck:fill': { box: 3, seen: 3, right: 3, last: 9, lvl: 1 }, 'part-body:spot': { box: 2, seen: 2, right: 2, last: 4, lvl: 1 } } };
+      FB.store._migrate(old);
+      eq(Object.keys(old.items).sort(), ['part-body', 'part-neck'], 'suffix ids removed');
+      eq(old.items['part-neck'].box, 3, 'best box kept');
+      eq(old.items['part-neck'].seen, 5, 'seen counts added');
+      FB.store.recordAnswer('part-neck', true, 1);
+      eq(FB.store.box('part-neck'), 1, 'fill answers count toward the card id');
+    } finally {
+      if (backup === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, backup);
+      FB.store._refresh();
+    }
+  });
+
+  section('engine: a finished session cannot be scored again', function () {
+    var KEY = 'flashbass.v1', backup = localStorage.getItem(KEY);
+    try {
+      var root = document.createElement('div');
+      document.body.appendChild(root);
+      FB.engine.start('flash', 1, root);
+      var xp0 = FB.store.get().xp, n = 0;
+      // Rate every card "Got it" (each twice, the second must be ignored).
+      for (var guard = 0; guard < 50 && root.querySelector('.rate-row'); guard++) {
+        var btns = root.querySelectorAll('.rate-row button');
+        if (!btns.length) break;
+        btns[1].click(); btns[1].click(); n++;
+        var nextBtn = root.querySelector('.feedback .btn.primary');
+        if (nextBtn) nextBtn.click();
+      }
+      var xp1 = FB.store.get().xp;
+      ok(xp1 > xp0, 'session gave XP (' + n + ' cards)');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '2' }));
+      eq(FB.store.get().xp, xp1, 'pressing 2 on the results screen adds nothing');
+      root.remove();
+    } finally {
+      if (backup === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, backup);
+      FB.store._refresh();
+    }
   });
 
   // ---------------- Render smoke test ----------------

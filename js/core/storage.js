@@ -41,28 +41,92 @@
     };
   }
 
-  var state = load();
+  var saveFailing = false; // true while the browser refuses to save (storage full or blocked)
 
-  function load() {
-    var base = defaults();
+  /**
+   * Read the saved progress. Returns null when there is no save or storage can't be read.
+   * A save that can't be parsed is copied to "flashbass.v1.broken-<time>" before anything
+   * can overwrite it, so it can be recovered by hand.
+   */
+  function readSaved() {
+    var raw = null;
+    try { raw = window.localStorage.getItem(KEY); } catch (e) { return null; }
+    if (!raw) return null;
     try {
-      var raw = window.localStorage.getItem(KEY);
-      if (!raw) return base;
       var saved = JSON.parse(raw);
+      var base = defaults();
       // Shallow-merge so new settings/fields added in later versions get defaults.
       for (var k in base) if (!(k in saved)) saved[k] = base[k];
       for (var s in base.settings) if (!(s in saved.settings)) saved.settings[s] = base.settings[s];
+      migrate(saved);
       return saved;
     } catch (e) {
-      console.warn('Flash Bass: could not read saved progress, starting fresh.', e);
-      return base;
+      console.warn('Flash Bass: saved progress is damaged; keeping a copy and starting fresh.', e);
+      try { window.localStorage.setItem(KEY + '.broken-' + Date.now(), raw); } catch (e2) { /* nothing more we can do */ }
+      return null;
     }
   }
 
-  function save() {
-    try { window.localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { console.warn('Flash Bass: could not save progress.', e); }
+  /**
+   * v1.0.0 saved fill-in and picture questions under their own ids ("part-neck:fill",
+   * "part-neck:spot"), so learning them didn't count toward the card. Fold them into the card id.
+   */
+  function migrate(saved) {
+    Object.keys(saved.items).forEach(function (k) {
+      var m = /^(.*):(fill|spot)$/.exec(k);
+      if (!m) return;
+      var from = saved.items[k], to = saved.items[m[1]];
+      if (!to) saved.items[m[1]] = from;
+      else {
+        to.seen += from.seen;
+        to.right += from.right;
+        to.box = Math.max(to.box, from.box);
+        to.last = Math.max(to.last, from.last);
+      }
+      delete saved.items[k];
+    });
   }
+
+  function load() { return readSaved() || defaults(); }
+
+  var state = load();
+
+  /** Pick up changes saved by another tab. Skipped while saving fails (this tab holds newer data). */
+  function refresh() {
+    if (saveFailing) return;
+    var s = readSaved();
+    if (s) state = s;
+  }
+
+  function save() {
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(state));
+      if (saveFailing && FB.toast) FB.toast('Progress is saving again.');
+      saveFailing = false;
+      return true;
+    } catch (e) {
+      console.warn('Flash Bass: could not save progress.', e);
+      if (!saveFailing && FB.toast) FB.toast('Progress could not be saved on this device (storage is full or blocked). Keep this tab open; it will keep trying.', 'warn');
+      saveFailing = true;
+      return false;
+    }
+  }
+
+  /**
+   * Every change goes through here: re-read the newest save first (another tab may have
+   * changed it), apply the change, save. This stops an old tab from wiping newer progress.
+   */
+  function mutate(fn) {
+    refresh();
+    var result = fn();
+    save();
+    return result;
+  }
+
+  // Another tab saved: load its data so this tab shows and builds on the latest progress.
+  window.addEventListener('storage', function (e) {
+    if (e.key === KEY || e.key === null) refresh();
+  });
 
   function item(id, lvl) {
     if (!state.items[id]) state.items[id] = { box: 0, seen: 0, right: 0, last: 0, lvl: lvl || 0 };
@@ -79,35 +143,37 @@
 
   FB.store = {
     RANKS: RANKS,
-    get: function () { return state; },
+    get: function () { refresh(); return state; },
     save: save,
     settings: function () { return state.settings; },
 
-    setSetting: function (k, v) { state.settings[k] = v; save(); },
+    setSetting: function (k, v) { mutate(function () { state.settings[k] = v; }); },
 
     /** Record a quiz answer for an item id. Returns the item record. */
     recordAnswer: function (id, correct, lvl) {
-      var it = item(id, lvl);
-      it.seen++;
-      it.last = Date.now();
-      if (correct) { it.right++; it.box = Math.min(5, it.box + 1); }
-      else it.box = 0;
-      state.stats.answered++;
-      if (correct) state.stats.right++;
-      save();
-      return it;
+      return mutate(function () {
+        var it = item(id, lvl);
+        it.seen++;
+        it.last = Date.now();
+        if (correct) { it.right++; it.box = Math.min(5, it.box + 1); }
+        else it.box = 0;
+        state.stats.answered++;
+        if (correct) state.stats.right++;
+        return it;
+      });
     },
 
     /** Flash card self-rating: 'again' | 'good' | 'easy'. */
     rate: function (id, rating, lvl) {
-      var it = item(id, lvl);
-      it.seen++;
-      it.last = Date.now();
-      if (rating === 'again') it.box = 0;
-      else if (rating === 'good') it.box = Math.min(5, it.box + 1);
-      else it.box = Math.min(5, it.box + 2);
-      save();
-      return it;
+      return mutate(function () {
+        var it = item(id, lvl);
+        it.seen++;
+        it.last = Date.now();
+        if (rating === 'again') it.box = 0;
+        else if (rating === 'good') it.box = Math.min(5, it.box + 1);
+        else it.box = Math.min(5, it.box + 2);
+        return it;
+      });
     },
 
     box: function (id) { return state.items[id] ? state.items[id].box : 0; },
@@ -115,26 +181,28 @@
 
     /** Adds XP. Returns {before, after, rankUp: title|null}. */
     addXP: function (n) {
-      var before = rankFor(state.xp).title;
-      state.xp += Math.max(0, Math.round(n));
-      var after = rankFor(state.xp).title;
-      save();
-      return { rankUp: after !== before ? after : null };
+      return mutate(function () {
+        var before = rankFor(state.xp).title;
+        state.xp += Math.max(0, Math.round(n));
+        var after = rankFor(state.xp).title;
+        return { rankUp: after !== before ? after : null };
+      });
     },
 
     rank: function () { return rankFor(state.xp); },
 
     /** Call once when a session ends. Keeps the "days in a row" streak. */
     touchStreak: function () {
-      var t = U.today();
-      var st = state.streak;
-      if (st.lastDay === t) return st.count;
-      if (st.lastDay && U.daysBetween(st.lastDay, t) === 1) st.count++;
-      else st.count = 1;
-      st.lastDay = t;
-      state.stats.sessions++;
-      save();
-      return st.count;
+      return mutate(function () {
+        var t = U.today();
+        var st = state.streak;
+        if (st.lastDay === t) return st.count;
+        if (st.lastDay && U.daysBetween(st.lastDay, t) === 1) st.count++;
+        else st.count = 1;
+        st.lastDay = t;
+        state.stats.sessions++;
+        return st.count;
+      });
     },
 
     /** Streak shown on Home: 0 if the last practice day was before yesterday. */
@@ -148,18 +216,22 @@
     isUnlocked: function (lvl) { return state.settings.unlockAll || lvl <= state.unlockedLevel; },
 
     unlock: function (lvl) {
-      if (lvl > state.unlockedLevel) { state.unlockedLevel = lvl; save(); return true; }
-      return false;
+      return mutate(function () {
+        if (lvl > state.unlockedLevel) { state.unlockedLevel = lvl; return true; }
+        return false;
+      });
     },
 
     setStars: function (lvl, n) {
-      var k = String(lvl);
-      if (!state.stars[k] || n > state.stars[k]) { state.stars[k] = n; save(); }
+      mutate(function () {
+        var k = String(lvl);
+        if (!state.stars[k] || n > state.stars[k]) state.stars[k] = n;
+      });
     },
 
     stars: function (lvl) { return state.stars[String(lvl)] || 0; },
 
-    setBestCombo: function (n) { if (n > state.bestCombo) { state.bestCombo = n; save(); } },
+    setBestCombo: function (n) { mutate(function () { if (n > state.bestCombo) state.bestCombo = n; }); },
 
     /** Share of the given ids that are mastered (box >= 3). 0..1 */
     mastery: function (ids) {
@@ -169,6 +241,13 @@
       return m / ids.length;
     },
 
-    reset: function () { state = defaults(); save(); }
+    /** Explicit reset (Settings button only). */
+    reset: function () { state = defaults(); save(); },
+
+    /** For tests: true while saves are failing. */
+    _saveFailing: function () { return saveFailing; },
+    /** For tests: re-read storage now. */
+    _refresh: refresh,
+    _migrate: migrate
   };
 })();

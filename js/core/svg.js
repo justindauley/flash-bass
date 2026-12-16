@@ -126,9 +126,10 @@
       while (dotsG.firstChild) dotsG.removeChild(dotsG.firstChild);
       (dots || []).forEach(function (d) {
         var g = s('g', { class: 'fb-dot ' + (d.cls || '') });
-        g.appendChild(s('circle', { cx: xOf(d.f), cy: yOf(d.s), r: 15 }));
+        var cx = xOf(d.f) + (d.dx || 0); // dx: optional sideways nudge (fingertips sit near the fret wire)
+        g.appendChild(s('circle', { cx: cx, cy: yOf(d.s), r: 15 }));
         if (d.label !== undefined && d.label !== null && d.label !== '') {
-          g.appendChild(s('text', { x: xOf(d.f), y: yOf(d.s) + 5, 'text-anchor': 'middle', text: String(d.label) }));
+          g.appendChild(s('text', { x: cx, y: yOf(d.s) + 5, 'text-anchor': 'middle', text: String(d.label) }));
         }
         dotsG.appendChild(g);
       });

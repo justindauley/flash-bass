@@ -66,7 +66,7 @@
     { id: 'hist-jaco', level: 5, deck: 'history', kind: 'qa',
       front: 'Jaco Pastorius made which kind of bass famous in jazz?',
       short: 'Fretless electric bass', wrong: ['5-string bass', 'Short-scale bass', 'Acoustic bass guitar'],
-      back: 'Jaco pulled the frets out of a Fender Jazz Bass and became a legend for his singing fretless tone, including with the band Weather Report.' },
+      back: 'Jaco became a legend for the singing tone of his fretless Fender Jazz Bass, including with the band Weather Report.' },
     { id: 'hist-bootsy', level: 5, deck: 'history', kind: 'qa',
       front: 'Bootsy Collins is best known for...',
       short: 'Funk bass and a star-shaped bass',

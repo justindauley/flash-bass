@@ -66,7 +66,7 @@
       var parts = FB.content.cards.filter(function (c) { return c.deck === 'parts' && c.visual && c.visual.part; });
       var card = U.pick(parts);
       var others = U.pickN(parts.filter(function (c) { return c.id !== card.id; }), 3).map(function (c) { return c.front; });
-      return q({ id: card.id + ':spot', type: 'mc', level: L.id, prompt: 'What part is highlighted?',
+      return q({ id: card.id, type: 'mc', level: L.id, prompt: 'What part is highlighted?',
         visual: { type: 'bass', part: card.visual.part }, choices: U.shuffle(others.concat([card.front])),
         answer: card.front, explain: card.back,
         revealVisual: { type: 'bass', part: card.visual.part, showLabel: true } });
@@ -295,7 +295,7 @@
       var key = U.pick(['C', 'G', 'D', 'F']), notes = T.scaleNotes(key, 'major'), i = U.randInt(1, 6), ans = notes[i];
       var shown = notes.map(function (n, k) { return k === i ? '___' : T.pretty(n); }).join(' ');
       return q({ id: 'gen-scfill-' + key + '-' + i, type: 'fill', level: L.id,
-        prompt: T.pretty(key) + ' major scale: ' + shown, accept: [ans], answerType: 'note', answer: T.pretty(ans),
+        prompt: T.pretty(key) + ' major scale: ' + shown, accept: [ans], answerType: 'note', spelling: true, answer: T.pretty(ans),
         explain: 'Major scale steps: W W H W W W H. ' + T.pretty(key) + ' major: ' + notes.map(T.pretty).join(' ') + '.' });
     },
 
@@ -353,14 +353,19 @@
       var shown = notes.map(function (n, k) { return k === i ? '___' : T.pretty(n); }).join(', ');
       return q({ id: 'gen-chfill-' + root + type + i, type: 'fill', level: L.id,
         prompt: 'Spell ' + T.chordName(root, type) + ' (' + T.CHORDS[type].name + '): ' + shown,
-        accept: [notes[i]], answerType: 'note', answer: T.pretty(notes[i]),
+        accept: [notes[i]], answerType: 'note', spelling: true, answer: T.pretty(notes[i]),
         revealSound: { kind: 'arp', midis: chordMidis(root, type) },
         explain: T.chordName(root, type) + ' = ' + notes.map(T.pretty).join(' ') + '.' });
     },
 
     tapChordTone: function (L) {
       var pick = U.pick([{ semis: 4, name: 'major 3rd' }, { semis: 3, name: 'minor 3rd' }, { semis: 7, name: '5th' }]);
-      return tapInterval(L, pick.semis, pick.name, pick.semis === 7 ? 'Up one string, up two frets.' : (pick.semis === 4 ? 'Up one string, back one fret.' : 'Up one string, back two frets (or 3 frets up the same string).'));
+      // tapInterval() passes the root fret, so a shape that would need a fret below 0 isn't taught.
+      return tapInterval(L, pick.semis, pick.name, function (f) {
+        if (pick.semis === 7) return 'Up one string, up two frets.';
+        if (pick.semis === 4) return 'Up one string, back one fret.';
+        return f >= 2 ? 'Up one string, back two frets (or 3 frets up the same string).' : '3 frets up the same string.';
+      });
     },
 
     earMajorMinor: function (L) {
@@ -387,7 +392,7 @@
           prompt: 'Tap the ' + name + ' above this ' + T.labelOf(m), view: L.view,
           dots: [{ s: s, f: f, label: T.pretty(T.nameOf(m)), cls: 'root' }], targets: targets,
           answer: T.labelOf(m + semis), revealSound: { kind: 'seq', midis: [m, m + semis], gap: 0.6 },
-          explain: 'The ' + name + ' above ' + T.labelOf(m) + ' is ' + T.labelOf(m + semis) + '. Shape: ' + how });
+          explain: 'The ' + name + ' above ' + T.labelOf(m) + ' is ' + T.labelOf(m + semis) + '. Shape: ' + (typeof how === 'function' ? how(f) : how) });
       }
     }
     return null;

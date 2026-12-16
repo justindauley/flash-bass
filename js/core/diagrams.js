@@ -150,16 +150,21 @@
    *       thumb: true to show the thumb behind the neck, caption: text under the board
    */
   function fretHand(opts) {
-    var board = FB.svg.fretboard({ lo: opts.lo, hi: opts.hi, dots: opts.fingers.map(function (d) { return { s: d.s, f: d.f, label: d.n, cls: 'finger' }; }) });
+    // Fingertips press just behind the fret wire (nut side), not in the middle of the gap.
+    // Fret f's wire is half a fret-width to the right of its centre; stop one dot-radius short of it.
+    var NEAR_WIRE = 64 / 2 - 16;
+    var board = FB.svg.fretboard({ lo: opts.lo, hi: opts.hi, dots: opts.fingers.map(function (d) {
+      return { s: d.s, f: d.f, label: d.n, cls: 'finger', dx: d.f > 0 ? NEAR_WIRE : 0 };
+    }) });
     var L = board.layout, rise = 92;
     board.setAttribute('viewBox', '0 ' + (-rise) + ' ' + L.w + ' ' + (L.h + rise));
     var hand = s('g', { class: 'fret-hand' });
     // Palm hovering above the G-string edge of the neck.
-    var xs = opts.fingers.map(function (d) { return L.x(d.f); });
+    var xs = opts.fingers.map(function (d) { return L.x(d.f) + (d.f > 0 ? NEAR_WIRE : 0); });
     var minX = Math.min.apply(null, xs) - 30, maxX = Math.max.apply(null, xs) + 30;
     hand.appendChild(s('rect', { x: minX, y: -rise + 6, width: maxX - minX, height: 56, rx: 26, class: 'hand-skin ghost' }));
     opts.fingers.forEach(function (d) {
-      var x = L.x(d.f), y = L.y(d.s);
+      var x = L.x(d.f) + (d.f > 0 ? NEAR_WIRE : 0), y = L.y(d.s);
       // Fingertip lands just behind the fret (toward the nut), like a real player.
       hand.appendChild(s('rect', { x: x - 9, y: -rise + 40, width: 18, height: y + rise - 52, rx: 9, class: 'hand-skin ghost' }));
     });

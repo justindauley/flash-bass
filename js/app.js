@@ -11,7 +11,7 @@
 (function () {
   'use strict';
   var FB = window.FB, U = FB.util, el = U.el;
-  FB.VERSION = '1.0.0';
+  FB.VERSION = '1.1.0';
 
   var app = document.getElementById('app');
   var nav = document.getElementById('nav');
@@ -53,9 +53,13 @@
     });
   }
 
-  // Browsers only allow audio after a user gesture.
-  document.addEventListener('pointerdown', function unlock() { FB.audio.unlock(); }, { once: true });
-  document.addEventListener('keydown', function unlockKey() { FB.audio.unlock(); }, { once: true });
+  // Browsers only allow audio after a real user gesture. On phones a finger-down does NOT
+  // count (only touchend/click do), so listen to several events and keep trying until audio runs.
+  var unlockEvents = ['touchend', 'click', 'keydown', 'pointerup'];
+  function unlockAudio() {
+    if (FB.audio.unlock()) unlockEvents.forEach(function (ev) { document.removeEventListener(ev, unlockAudio, true); });
+  }
+  unlockEvents.forEach(function (ev) { document.addEventListener(ev, unlockAudio, true); });
 
   window.addEventListener('hashchange', route);
   route();

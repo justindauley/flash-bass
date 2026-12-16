@@ -19,6 +19,19 @@
     for (var i = 0; i < cards.length; i++) FB.content.cards.push(cards[i]);
   };
 
+  /** Short message at the bottom of the screen. kind: 'info' (default) | 'warn'. */
+  FB.toast = function (msg, kind) {
+    var old = document.querySelector('.toast');
+    if (old) old.remove();
+    var t = document.createElement('div');
+    t.className = 'toast ' + (kind || 'info');
+    t.setAttribute('role', 'status');
+    t.textContent = msg;
+    t.addEventListener('click', function () { t.remove(); });
+    document.body.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, 6000);
+  };
+
   FB.util = {
     /** Return a NEW shuffled copy (Fisher-Yates). */
     shuffle: function (arr) {
@@ -108,8 +121,13 @@
       return String(str || '')
         .toLowerCase()
         .replace(/[‘’]/g, "'")
+        .replace(/[−–]/g, '-')
+        .replace(/(\d)\.(?=\d)/g, '$1\u0001')   // keep decimal points in numbers ("1.2" stays 1.2, not 12)
+        .replace(/(^|[\s(])-(?=\d)/g, '$1\u0002') // keep minus signs ("-12" stays negative)
         .replace(/[.,!?;:"()]/g, '')
         .replace(/-/g, ' ')
+        .replace(/\u0001/g, '.')
+        .replace(/\u0002/g, '-')
         .replace(/\s+/g, ' ')
         .trim();
     },

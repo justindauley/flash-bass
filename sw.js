@@ -3,7 +3,7 @@
  * IMPORTANT: when you add, rename or remove a file, update FILES below AND bump CACHE,
  * or phones will keep the old version. See docs/ARCHITECTURE.md.
  */
-var CACHE = 'flashbass-v1.0.0';
+var CACHE = 'flashbass-v1.1.0';
 var FILES = [
   './', './index.html', './manifest.webmanifest', './css/styles.css', './assets/icon.svg',
   './js/core/util.js', './js/core/theory.js', './js/core/storage.js', './js/core/audio.js', './js/core/svg.js', './js/core/diagrams.js',
@@ -21,7 +21,8 @@ self.addEventListener('install', function (e) {
 
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    // Only our own old caches: other apps on the same site (github.io) may have theirs.
+    return Promise.all(keys.filter(function (k) { return k.indexOf('flashbass-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 

@@ -26,7 +26,7 @@
         el('a', { class: 'btn', href: '#/level/' + levelId, text: 'Back' })));
       return;
     }
-    var S = { mode: mode, levelId: levelId, qs: questions, i: 0, score: 0, xp: 0, combo: 0, bestCombo: 0, wrong: [] };
+    var S = { mode: mode, levelId: levelId, qs: questions, i: 0, score: 0, xp: 0, combo: 0, bestCombo: 0, wrong: [], done: false };
 
     U.clear(root);
     var bar = el('div', { class: 'bar' });
@@ -55,7 +55,7 @@
       var api = {
         play: FB.audio.play,
         answer: function (result, opts) {
-          if (answered) return;
+          if (answered || S.done) return;
           answered = true;
           opts = opts || {};
           var credit = result === true ? 1 : result === false ? 0 : Math.max(0, Math.min(1, result));
@@ -79,6 +79,8 @@
           showFeedback(opts.q || q, correct, credit, opts); // a mode may pass an adjusted copy (extra explanation)
         },
         rate: function (rating) {
+          if (answered || S.done) return; // ignore repeat ratings (e.g. a key pressed twice)
+          answered = true;
           FB.store.rate(q.id, rating, q.level);
           var ok = rating !== 'again';
           S.score += ok ? 1 : 0;
@@ -117,12 +119,16 @@
     }
 
     function next() {
+      if (S.done) return;
       S.i++;
       if (S.i >= S.qs.length) finish();
       else show();
     }
 
     function finish() {
+      if (S.done) return; // finish only once, so results can't be scored twice
+      S.done = true;
+      FB.modes._common.bindKeys(null); // the last question's keyboard shortcuts must not fire on the results screen
       var total = S.qs.length;
       var acc = total ? S.score / total : 0;
       var L = FB.content.level(levelId);

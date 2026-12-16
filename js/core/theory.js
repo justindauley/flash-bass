@@ -112,14 +112,35 @@
    * Turn typed input into a note name, or null.
    * Accepts: "g", "G#", "g sharp", "Bb", "b flat", "B♭", "a#/bb" (first part used).
    */
-  function parseNote(str) {
-    if (!str) return null;
-    var s = String(str).trim().split('/')[0].trim();
+  /** One note name ("C#", "c sharp", "B♭") in our spelling ("C#", "Bb"), or null. */
+  function parseOne(str) {
+    var s = String(str).trim();
     s = s.replace(/\s*sharp$/i, '#').replace(/\s*flat$/i, 'b').replace(/♯/g, '#').replace(/♭/g, 'b');
     s = s.replace(/\s+/g, '');
     if (!/^[a-gA-G](#{1,2}|b{1,2})?$/.test(s)) return null;
     var out = s.charAt(0).toUpperCase() + s.slice(1);
     return pc(out) === null ? null : out;
+  }
+
+  /**
+   * Every name typed, split on "/" ("A#/Bb" gives ["A#", "Bb"]). Null if any part isn't a
+   * note or the parts are different pitches ("A#/C" is not one note).
+   */
+  function parseNotes(str) {
+    if (!str) return null;
+    var parts = String(str).split('/'), out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var n = parseOne(parts[i]);
+      if (!n || (out.length && pc(n) !== pc(out[0]))) return null;
+      out.push(n);
+    }
+    return out.length ? out : null;
+  }
+
+  /** First name typed, or null (see parseNotes). */
+  function parseNote(str) {
+    var all = parseNotes(str);
+    return all ? all[0] : null;
   }
 
   /** Correctly spelled note: root + semitones, moving letterSteps letter names up. */
@@ -179,7 +200,7 @@
     STRINGS: STRINGS, INTERVALS: INTERVALS, SCALES: SCALES, CHORDS: CHORDS,
     MAJOR_KEYS: MAJOR_KEYS, MINOR_KEYS: MINOR_KEYS,
     mod12: mod12, pc: pc, midiAt: midiAt, nameOf: nameOf, isNatural: isNatural,
-    labelOf: labelOf, pretty: pretty, freq: freq, sameNote: sameNote, parseNote: parseNote,
+    labelOf: labelOf, pretty: pretty, freq: freq, sameNote: sameNote, parseNote: parseNote, parseNotes: parseNotes,
     spell: spell, scaleNotes: scaleNotes, chordNotes: chordNotes, chordName: chordName,
     intervalName: intervalName, positions: positions, positionsOfMidi: positionsOfMidi,
     degreeRoot: degreeRoot

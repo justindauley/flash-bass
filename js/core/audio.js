@@ -20,6 +20,9 @@
     if (!ctx) {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
+      // iPhone: treat this page like a music player so the silent switch doesn't mute it
+      // (Safari 17+; ignored elsewhere).
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not supported */ }
       ctx = new AC();
       master = ctx.createGain();
       // Gentle compressor keeps loud plucks from clipping on phones.
@@ -29,9 +32,40 @@
       master.connect(comp);
       comp.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    // 'suspended' (no tap yet) or 'interrupted' (iPhone after a call or alarm): try to restart.
+    if (ctx.state !== 'running' && ctx.state !== 'closed') {
+      var p = ctx.resume();
+      if (p && p.catch) p.catch(function () { /* needs a tap; unlock() retries */ });
+    }
     master.gain.value = settings().volume;
     return ctx;
+  }
+
+  /**
+   * Call from tap/click/key handlers. Starts the audio engine and plays one silent sample,
+   * which older iPhones need before any sound is allowed. Returns true once audio is running.
+   */
+  function unlock() {
+    if (!ensure()) return false;
+    try {
+      var b = ctx.createBuffer(1, 1, ctx.sampleRate), src = ctx.createBufferSource();
+      src.buffer = b;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch (e) { /* ignore */ }
+    return ctx.state === 'running';
+  }
+
+  /** Warn (once per page load) when a sound was requested but audio can't start yet. */
+  var warned = false;
+  function checkRunning() {
+    if (!ctx || ctx.state === 'running' || warned) return;
+    setTimeout(function () {
+      if (ctx.state !== 'running' && !warned && FB.toast) {
+        warned = true;
+        FB.toast('Sound is blocked. Tap the screen once, and check your phone isn\'t on silent or volume zero.');
+      }
+    }, 600);
   }
 
   /** Karplus-Strong buffer for one frequency. */
@@ -87,6 +121,7 @@
     var st = settings();
     if (!st.sound) return;
     if (!ensure()) return;
+    checkRunning();
     if (st.octaveUp) midi += 12;
     var start = ctx.currentTime + (opts.when || 0) + 0.01;
     var dur = opts.dur || 1.6;
@@ -143,6 +178,7 @@
   function blip(freqs, type, len, vol, gap) {
     var st = settings();
     if (!st.sound || !ensure()) return;
+    checkRunning();
     var now = ctx.currentTime + 0.01;
     for (var i = 0; i < freqs.length; i++) {
       var o = ctx.createOscillator(), g = ctx.createGain();
@@ -160,8 +196,12 @@
   }
 
   FB.audio = {
-    /** Call on first user tap. Safe to call many times. */
-    unlock: function () { ensure(); },
+    /** Call from user taps/keys (app.js does this). Safe to call many times. */
+    unlock: unlock,
+    /** True when the player can hear notes: sound on and volume above zero. */
+    isOn: function () { var st = settings(); return !!st.sound && st.volume > 0; },
+    /** 'running' once sound works; 'suspended' until the first tap; 'none' before any use. */
+    state: function () { return ctx ? ctx.state : 'none'; },
     /** For tests: the raw synthesized buffer for a MIDI note (tests/ checks its pitch). */
     _bufferFor: function (midi) { return ensure() ? bufferFor(midi) : null; },
     playNote: playNote,

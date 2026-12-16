@@ -1,6 +1,7 @@
 /* Flash Bass - modes/fill-blank.js
  * Question type 'fill': type the missing word.
- *  answerType 'note'   any spelling of the same pitch counts (A# = Bb). Shows a note keypad.
+ *  answerType 'note'   any spelling of the same pitch counts (A# = Bb), unless q.spelling is true
+ *                      (scale/chord spelling: the exact letter is required). Shows a note keypad.
  *  answerType 'letter' one exact letter (musical alphabet). Shows the keypad without sharps/flats.
  *  answerType 'text'   word match, ignoring case and punctuation; one small typo allowed for long words.
  */
@@ -19,20 +20,29 @@
     return d[m][n];
   }
 
-  /** Returns 'exact' | 'typo' | false */
+  /**
+   * Returns 'exact' | 'typo' | 'enharmonic' | false. Only 'exact' and 'typo' count as right.
+   *  q.spelling = true (scale and chord spelling): the letter matters, so F♭ for E is
+   *  'enharmonic' (same sound, wrong name) and counts as wrong. Otherwise any name of the pitch counts.
+   */
   function check(q, input) {
     if (q.answerType === 'note') {
-      var n = T.parseNote(input);
-      return n && q.accept.some(function (a) { return T.sameNote(a, n); }) ? 'exact' : false;
+      var typed = T.parseNotes(input);
+      if (!typed) return false;
+      var samePitch = q.accept.some(function (a) { return T.sameNote(a, typed[0]); });
+      if (!samePitch) return false;
+      if (!q.spelling) return 'exact';
+      return typed.length === 1 && q.accept.indexOf(typed[0]) >= 0 ? 'exact' : 'enharmonic';
     }
     if (q.answerType === 'letter') {
       return U.norm(input).toUpperCase() === String(q.accept[0]).toUpperCase() ? 'exact' : false;
     }
-    var v = U.norm(input);
-    for (var i = 0; i < q.accept.length; i++) {
+    var v = U.norm(input), i;
+    // All exact matches first, so a listed answer ("pickup") is never called a typo of another ("pickups").
+    for (i = 0; i < q.accept.length; i++) if (v === U.norm(q.accept[i])) return 'exact';
+    for (i = 0; i < q.accept.length; i++) {
       var a = U.norm(q.accept[i]);
-      if (v === a) return 'exact';
-      if (a.length >= 5 && lev(v, a) <= 1) return 'typo';
+      if (a.length >= 5 && /^[a-z ']+$/.test(a) && lev(v, a) <= 1) return 'typo';
     }
     return false;
   }
@@ -85,11 +95,15 @@
         if (!v && !giveUp) { input.focus(); return; }
         done = true;
         var res = giveUp ? false : check(q, v);
+        var ok = res === 'exact' || res === 'typo';
         input.disabled = true; submit.disabled = true;
-        form.classList.add(res ? 'right' : 'wrong');
-        var shown = res === 'typo' ? Object.assign({}, q, { explain: 'Watch the spelling: ' + q.accept[0] + '. ' + (q.explain || '') }) : q;
+        form.classList.add(ok ? 'right' : 'wrong');
+        var shown = q;
+        if (res === 'typo') shown = Object.assign({}, q, { explain: 'Watch the spelling: ' + q.accept[0] + '. ' + (q.explain || '') });
+        if (res === 'enharmonic') shown = Object.assign({}, q, { explain: 'Same sound, different name. Here it must be spelled ' +
+          T.pretty(q.accept[0]) + ', because a scale or chord uses each letter in order. ' + (q.explain || '') });
         C.bindKeys({ Enter: function () { var n = document.querySelector('.feedback .btn.primary'); if (n) n.click(); } });
-        api.answer(!!res, { chosen: v, q: shown });
+        api.answer(ok, { chosen: v, q: shown });
       }
       C.bindKeys(null);
       setTimeout(function () { if (window.innerWidth > 700) input.focus(); }, 50);

@@ -57,7 +57,7 @@
 
   function fillFromCard(card) {
     return {
-      id: card.id + ':fill', type: 'fill', level: card.level, prompt: card.fill.text,
+      id: card.id, type: 'fill', level: card.level, prompt: card.fill.text, // same id as the card, so it counts toward mastery
       accept: card.fill.answers, answerType: 'text', answer: card.fill.answers[0],
       explain: card.back, tip: card.tip, revealVisual: card.visual, revealSound: card.sound
     };
@@ -140,9 +140,11 @@
       var mcCards = weakFirst(here.filter(function (c) { return c.kind === 'term' || c.kind === 'qa'; })).slice(0, Math.round(n * 0.4)).map(mcFromCard);
       var fillCards = U.pickN(here.filter(function (c) { return c.fill; }), 2).map(fillFromCard);
       var rest = n - mcCards.length - fillCards.length;
-      var gen = genFrom(L, L.gen.mc, Math.ceil(rest / 2))
+      // With sound off, listening questions can't be answered fairly: use more multiple choice instead.
+      var earOk = FB.audio.isOn();
+      var gen = genFrom(L, L.gen.mc, Math.ceil(rest / 2) + (earOk ? 0 : 2))
         .concat(genFrom(L, L.gen.tap, 2))
-        .concat(genFrom(L, L.gen.ear, 2))
+        .concat(earOk ? genFrom(L, L.gen.ear, 2) : [])
         .concat(genFrom(L, L.gen.fill, 1));
       list = U.shuffle(mcCards.concat(fillCards).concat(U.pickN(gen, rest))).slice(0, n);
     } else if (mode === 'mix') {
@@ -159,7 +161,7 @@
     var list = cards.map(function (c) { return c.fill && Math.random() < 0.3 ? fillFromCard(c) : mcFromCard(c); });
     for (var tries = 0; list.length < n && tries < n * 6; tries++) {
       var L = Math.random() < 0.5 ? levels[levels.length - 1] : U.pick(levels);
-      var mode = U.pick(['mc', 'tap', 'ear', 'fill']);
+      var mode = U.pick(FB.audio.isOn() ? ['mc', 'tap', 'ear', 'fill'] : ['mc', 'tap', 'fill']);
       var got = genFrom(L, L.gen[mode], 1);
       if (got.length) list.push(got[0]);
     }
