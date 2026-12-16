@@ -31,7 +31,7 @@
           el('span', { text: T.CHORDS[type].name }), el('b', { text: T.chordNotes('C', type).map(T.pretty).join(' ') })));
       });
     }
-    if (id >= 4) box.appendChild(el('a', { class: 'lesson-link', href: '#/explore?lesson=shapes' }, 'Explore the fretboard', icon('right')));
+    if (id >= 4) box.appendChild(el('a', { class: 'lesson-link', href: '#/explore?lesson=shapes' }, 'Learn the shapes', icon('right')));
     return box;
   }
 
