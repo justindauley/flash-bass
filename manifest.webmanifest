@@ -1,0 +1,14 @@
+{
+  "name": "Flash Bass",
+  "short_name": "Flash Bass",
+  "description": "Learn the 4-string electric bass: flash cards, quizzes, fretboard games and ear training.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14121c",
+  "theme_color": "#14121c",
+  "icons": [
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
