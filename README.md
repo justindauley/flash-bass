@@ -2,23 +2,32 @@
 
 A phone-friendly way to learn right-handed four-string electric bass from scratch. This is a personal learning tool. See `docs/DECISIONS.md`.
 
-**Version 1.2.0** is on the local `integration/v1.2` branch for review. [The live app](https://justindauley.github.io/flash-bass/) runs from `main`. Only the owner decides when to merge and publish.
+**Version 1.3.0** is ready for review on the local `codex/v1.3` branch. [The live app](https://justindauley.github.io/flash-bass/) runs v1.2.0 from `main`. The owner decides when to publish.
 
 ## Run it
 
-1. On Windows, double-click `start-flash-bass.bat` to open http://localhost:8765/. Close the server window to stop it. You can also open `index.html` directly in Chrome, which skips the offline cache.
-2. Choose **Start playing** and read the short lesson. Try Flash Cards first. Tap or swipe to reveal an answer. On the back, swipe left for Again or right for Got it. Buttons also work.
-3. To try every level, turn on **Unlock all levels** in Settings. Switching it off returns to your earned level.
-4. On your phone, open the live site and use **Add to Home Screen**. A browser saves progress on that device for that site. Local files, localhost and the live site can each have separate saves.
+1. On Windows, double-click `start-flash-bass.bat` to open http://localhost:8765/. Close the server window to stop it. Opening `index.html` directly skips offline caching.
+2. Choose **Start playing**. Read the lesson, then open **Flash Cards**. Tap or swipe to flip. On the back, swipe left to keep learning or right for confident. Buttons work too. Review either pile any time.
+3. Finish one round each of **Multiple Choice**, **Matching**, **Fill in the Blank**, **Fretboard Tap** and **Ear Training**. All scores count for the five checks. Pass the Level Test with at least 80% to open the next level.
+4. **Settings → Unlock all levels** opens all levels for practice. Tests still need five checks. Your earned levels, stars, scores and past practice carry over. Older versions didn’t record completed rounds or card piles, so the checklists and piles start fresh.
 5. To run checks, open http://localhost:8765/tests/index.html while the server is running. Wait for the final result. Opening the file directly skips some icon checks. Tests use temporary memory for saves.
+
+## Switch between phone and iPad
+
+Use the same app version on both devices. Progress stays in each browser until you move it. Local files, localhost and the live site each keep separate saves.
+
+1. Before switching, open **Settings → Transfer progress** on the device you just used. Choose **Save via Share… → Save to Files → iCloud Drive** if available. Or choose **Download file** and move the JSON file to iCloud Drive.
+2. On the next device, choose **Settings → Open progress file** and pick the latest Flash-Bass file. Check the date and both scores.
+3. Choose **Replace progress** to use the selected save. This keeps your device settings. If you chose the wrong file, **Undo last transfer** restores the previous save, even after reloading.
+4. Repeat when switching back. There is no automatic sync. If you've practiced separately on both devices, export each first. Import uses one save and cannot combine two histories.
 
 ## What's in it
 
-- **Five levels** include 140 cards and 38 question generators. See [Curriculum](docs/CURRICULUM.md).
-- **Six modes** include Flash Cards, Multiple Choice, Matching, Fill in the Blank, Fretboard Tap and Ear Training. Each level also has a test. Score at least 80% to pass.
-- **Daily Mix** draws on unlocked levels. Earn XP, ranks, streaks and test stars.
-- **Explore** lets you hear notes and highlight a scale or chord on the neck. Choose **Learn the shapes** here or in Level 4 or 5 to try four short exercises. The glossary has every card.
-- **Original sound and artwork** use synthesized notes and drawings made in code. The local installation icons include an Apple touch icon and regular and maskable PNGs.
+- **Five levels** have 162 study cards, including 49 worked examples. See [Curriculum](docs/CURRICULUM.md).
+- **Daily Mix** draws on unlocked lessons. Questions earn XP, streaks and ranks. Flash Cards and the Library are unscored.
+- **Explore** highlights a note, scale or chord. Each choice explains the controls it needs. Try **Learn the shapes** here or in Level 4 or 5.
+- **Bass Library** covers history, 13 players with listening suggestions, bass types, gear and jargon. The Glossary still lists all 140 original cards.
+- **Original sounds and artwork** use synthesized notes and drawings made in code. Use **Add to Home Screen** on a phone for quick access.
 
 ## Folder map
 
@@ -31,8 +40,8 @@ css/styles.css        all styling
 js/core/              util, theory (music math), storage, audio, svg, diagrams, interface art
 js/content/           levels + authored cards (the curriculum text)
 js/quiz/              generators (computed questions), builder (sessions), engine (scoring, results)
-js/modes/             one file per question type
-js/screens/           home, level, explore, glossary, settings
+js/modes/             question renderers and separate flash card study
+js/screens/           home, level, explore, library, glossary, transfer, settings
 js/app.js             router + boot (loads last)
 tests/                browser test page (no installs)
 docs/                 everything another AI needs

@@ -2,6 +2,15 @@
 
 Owner decisions. Newest first. Add a line when the owner decides something; don't re-ask settled questions.
 
+## 2026-12-16 (after playing v1.2)
+
+| Decision | Choice | Notes |
+|---|---|---|
+| Publish v1.2 | Owner approved merging and publishing v1.2 | The approval covers v1.2 only. |
+| Transfer progress | Manual file through iCloud Drive | No new service or app login. Export before switching devices. |
+| Unlock a test | Finish a full round in each of five question modes for that level | Any score counts. The Level Test needs at least 80% to pass. |
+| Study | Separate Learning and Confident flash card piles | The player chooses a pile after flipping. Flash Cards are independent of quiz progress. |
+
 ## 2026-12-15 (after the first review)
 
 | Decision | Choice | Notes |

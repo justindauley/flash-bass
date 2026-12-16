@@ -6,26 +6,18 @@ How Flash Bass is put together, for any AI or developer picking it up cold.
 
 - **No build, no installs, no frameworks.** Classic `<script>` files, each wrapped in an IIFE, attach to one global: `window.FB`. Works from `file://`, a local server, or any static host.
 - **Computed answers.** Anything with a right answer in music theory (note names, intervals, scale and chord spellings) is computed by `js/core/theory.js`. Content files hold words and explanations, not answer keys for theory.
-- **Content is data.** The curriculum lives in `js/content/*.js` as plain objects. Most content work never touches engine code.
+- **Content is data.** Playing lessons and study examples live in `js/content/`. The optional Bass Library has separate entries in `js/screens/library.js`.
 - **Mobile first.** Use tap targets of at least 44 CSS pixels. Test at 375px wide. The service worker caches the app after first load.
 
 ## Load order (index.html)
 
 Order matters because later files use earlier ones.
 
-1. `js/core/util.js` creates `FB`, `FB.content`, `FB.modes`, `FB.screens`, `FB.util`
-2. `js/core/theory.js` `FB.theory`
-3. `js/core/storage.js` `FB.store`
-4. `js/core/audio.js` `FB.audio` (reads settings from `FB.store` at play time)
-5. `js/core/svg.js` `FB.svg` (fretboard, tab, rhythm symbols)
-6. `js/core/diagrams.js` defines `FB.diagrams` and `FB.visual.render(spec)`. Then `js/core/art.js` defines `FB.art.icon` and `FB.art.poster`.
-7. `js/content/levels.js` then `cards-*.js` fill `FB.content.levels` and `FB.content.cards`
-8. `js/quiz/generators.js` `FB.gen.GENERATORS`
-9. `js/quiz/builder.js` `FB.gen.build(mode, level)`
-10. `js/quiz/engine.js` `FB.engine.start(mode, level, root)`
-11. `js/modes/common.js` then one file per question type: `FB.modes.mc | ear | fill | tap | flash | match`
-12. `js/screens/*.js` `FB.screens.home | level | explore | glossary | settings`
-13. `js/app.js` router and boot (last)
+1. Load `js/core/` starting with `util.js` to create `FB`. Then load `theory.js`, `storage.js`, `audio.js`, `svg.js`, `diagrams.js` and `art.js`.
+2. In `js/content/`, load `levels.js`, then `cards-*.js`, then `study.js`. Call `FB.study.cards(level)` only after the quiz builder loads.
+3. In `js/quiz/`, load `generators.js`, `builder.js` and `engine.js` in order.
+4. Load `js/modes/common.js`, the individual modes, then `js/screens/*.js`.
+5. Load `js/app.js` last to start the router.
 
 ## Data flow for one practice session
 
@@ -37,7 +29,7 @@ URL #/play/MODE/LEVEL
                                              + calls generators named in levels.js
        -> for each question q:
             FB.modes[q.type].render(q, mount, api)
-            mode calls api.answer(true|false|0..1) or api.rate('again'|'good'|'easy')
+            mode calls api.answer(true|false|0..1)
             engine: XP, combo, sound effect, FB.store.recordAnswer(q.id, ...)
             engine shows feedback (q.explain, q.revealVisual, q.revealSound) + Next
        -> results screen: accuracy ring, XP, streak, stars, unlocks, confetti
@@ -45,17 +37,26 @@ URL #/play/MODE/LEVEL
 
 ### Practice and scoring
 
-- Home recommends the earned level. Unlock all levels opens the path and expands Daily Mix without changing the earned level. Each level has an introduction before the mode links. The Level 4 and 5 lesson links open `#/explore?lesson=shapes`. The router selects Explorer and `js/screens/explore.js` reads the query. The four steps derive their positions, spellings and sounds from `FB.theory`. Exit stops playback and returns to free exploration. The lesson has no score or saved state.
-- Flash Cards use pointer events for horizontal swipes. A front swipe reveals the answer. On the back, left rates Again and right rates Got it. All three ratings remain available as buttons. Ratings change mastery and XP, and stay separate from quiz accuracy.
+- Home recommends the earned level. **Unlock all levels** opens practice and expands Daily Mix. Both the router and `FB.engine.start` check test access. The level must be open and `FB.store.progress(level).ready` must be true.
+- The last answer calls `FB.store.complete(level, mode)`. Only `mc`, `match`, `fill`, `tap` and `ear` count. All five checks at that level open its test. Any practice score counts. Passing the test still takes 80%.
+- `FB.gen.cardsAt` excludes the `history` and `gear` decks from study, practice, Daily Mix and tests. Glossary still reads all authored cards.
 - Matching counts each pair once. The first selected tile identifies the pair being tried. Its first miss costs that pair even if retried. `opts.items` updates each record and the session score together. `opts.missedPairs` supplies the actual corrections for results.
 - Keep authored diagrams for feedback unless the task is to identify a highlighted part. The full bass and close-up share one part definition. Questions asking for an open string can hide the printed names on tab and fretboards.
+
+### Study and reference
+
+- `#/study/N` opens Learning and `#/study/N/confident` opens Confident. Older `#/play/flash/N` links redirect to study. `FB.study.cards` combines the level’s authored material with examples computed from `FB.theory`. `FB.study.piles` sorts by last move, unseen cards first.
+- `FB.study.open` in `js/modes/flashcards.js` visits each card in the selected pile once. Tap or swipe to flip. On the back, use the buttons or swipe left for Learning and right for Confident. `FB.store.sortCard` saves immediately. Study runs outside the quiz engine and awards no XP, mastery, streak or module checks.
+- `#/explore` offers one choice of dots at a time. No dots hides dependent controls, One note shows a note selector, and Scale or Chord shows a root and the relevant pattern. **Show all note names** saves a separate preference.
+- Levels 4 and 5 link to `#/explore?lesson=shapes`. Explorer reads the query from the hash. The four steps derive positions, spellings and sounds from `FB.theory`. Exit stops playback and returns to free exploration. The lesson has no score or saved state.
+- `#/library` opens the optional Bass Library. Each topic has expandable entries. Search covers all five topics. The examples use synthesized audio. Browsing leaves progress alone.
 
 ## Question object (what modes receive)
 
 | Field | Used by | Meaning |
 |---|---|---|
 | `id` | all | Mastery tracking key. Authored: the card id, in every mode (fill and "what part is highlighted?" questions too, since v1.1.0). Generated: `gen-...` pattern. |
-| `type` | all | `mc`, `ear`, `fill`, `tap`, `flash`, `match` |
+| `type` | all | `mc`, `ear`, `fill`, `tap`, `match` |
 | `level` | all | 1-5 |
 | `prompt`, `sub` | all | Question text and an optional highlighted second line |
 | `visual` | mc, fill | Diagram spec shown with the question (see CONTENT-GUIDE "Visual specs") |
@@ -63,7 +64,6 @@ URL #/play/MODE/LEVEL
 | `accept`, `answerType`, `spelling` | fill | Accepted answers; `note` (any name of the pitch, A♯ = B♭; slash input like `A#/Bb` must all be one pitch), `letter`, or `text` (exact matches first; one typo allowed on 5+ letter words, never on numbers). `spelling: true` (scale and chord spelling) needs the exact letter: F♭ for E counts wrong with a "same sound, different name" note. |
 | `targets`, `view`, `dots`, `highlightString`, `revealAll` | tap | Correct spots `[{s,f}]`, fret range shown, reference dots |
 | `sound`, `reference` | ear | Sound spec to play; optional reference sound button |
-| `card` | flash | The authored card |
 | `pairs` | match | `[{id, left, right}]` |
 | `explain`, `tip`, `revealVisual`, `revealSound`, `revealDots` | feedback | Shown or played after answering |
 
@@ -82,18 +82,29 @@ Sound specs (`js/core/audio.js` `play`): `{kind:'note', midi}`, `{kind:'pos', s,
 ```
 { version, xp, unlockedLevel, stars: {"1": 0-3}, bestCombo,
   streak: {count, lastDay: "YYYY-MM-DD"},
+  completed: { "1-mc": true }, study: { [id]: {confident, at (ms)} },
   items: { [id]: {box 0-5, seen, right, last (ms), lvl} },
-  stats: {answered, right, sessions},
+  stats: {answered, right, sessions}, previousTransfer: null or one progress snapshot,
   settings: {sound, volume, octaveUp, showNoteNames, unlockAll} }
 ```
 
-- Leitner boxes: right answer +1, wrong resets to 0. Flash card ratings: again 0, good +1, easy +2. Mastered = box 3+.
+- Quiz mastery uses boxes. Each right answer moves an item up one box to a maximum of 5. A wrong answer resets it to 0. Box 3 or higher counts as mastered.
+- **v1.3** defaults `completed` and `study` to empty maps. Earlier versions saved neither finished rounds nor pile choices. Keep prior stars, earned levels, scores and mastery, including old flash ratings. Start new checklists and place all cards in Learning. A retest also needs five checks.
 - New fields: add them to `defaults()` in `storage.js`; `readSaved()` merges missing keys, so old saves keep working.
 - **Several tabs:** every change goes through `mutate()`, which re-reads the newest save first, then applies the change and saves. The `storage` event refreshes other open tabs. Never write `state` and call `save()` directly in new code.
-- **Failed writes** queue operations in memory, with a warning to keep the tab open. On retry, refresh the latest saved state and replay those changes before the next mutation. A failed read prevents a write. If a damaged save cannot be copied to `flashbass.v1.broken-<time>`, preserve the original until backup succeeds.
+- **Failed practice and settings writes** queue operations in memory, with a warning to keep the tab open. On retry, refresh the latest saved state and replay those changes before the next mutation. A failed read prevents a write. If a damaged save cannot be copied to `flashbass.v1.broken-<time>`, preserve the original until backup succeeds.
 - **Migration (v1.1.0):** old `card:fill` and `card:spot` records are folded into the card id by `migrate()` on every load.
 - **Ear history in v1.2** keeps each earlier aggregate in `items` and leaves totals intact. New tasks use the drill name and ordered MIDI notes, such as `gen-eariv-28-35`. Open strings keep their existing individual IDs. Never infer a score for an unheard pair from an old aggregate.
-- Changing the meaning of an existing field: bump to `flashbass.v2` and migrate. Don't wipe the owner's progress.
+- Keep the `flashbass.v1` key. Migrate incompatible fields in `storage.js` and preserve the player’s progress.
+
+## Manual progress transfer
+
+`js/screens/transfer.js` loads before Settings. It uses a local file picker, a download and the system share sheet where file sharing is available. Flash Bass never sends the file to a server. The player chooses where to keep it.
+
+1. `FB.store.exportProgress()` serializes a version 1 `flashbass-progress` file with `exportedAt` (milliseconds) and `progress`. The file contains only XP, earned level, stars, best combo, streak, completed modules, study piles, item history and stats. Settings and the undo copy stay local.
+2. `previewTransfer(text)` validates the format, version and progress fields before showing both scores. The file limit is 5 MiB. Calling without an argument previews the last local backup. Previewing never writes. Identical progress needs no import.
+3. `confirmTransfer(plan)` rechecks the preview against the latest save through `mutate()`. A single write replaces progress and puts the prior local progress in `previousTransfer`. Undo uses the same swap. Keep only one prior snapshot. Never add the totals of two overlapping histories.
+4. A replacement stops on a stale preview, unreadable save, pending changes or failed write. It never enters the retry queue. On a failed write the old state remains active.
 
 ## Audio
 
@@ -104,6 +115,7 @@ Sound specs (`js/core/audio.js` `play`): `{kind:'note', midi}`, `{kind:'pos', s,
 - iPhone silent switch: `navigator.audioSession.type = 'playback'` (Safari 17+) lets notes play with the switch on silent.
 - If a note is requested while audio is still blocked, a toast tells the player to tap and check silent mode / volume.
 - Sound off or volume 0: Ear Training shows a "Turn sound on" button instead of the answer buttons, and Level Tests and Daily Mix replace listening questions with others (`FB.audio.isOn()`).
+- `FB.gen.earRound` includes higher and lower comparisons in Levels 1 to 3. Tests and Daily Mix pick the direction randomly. `compareByEar` grades the two pitches in playback order. Ear diagrams hide string letters, including during feedback.
 - `FB.audio.playLater` shares a single pending timer with automatic playback and feedback. Listen, reference, replay and route changes cancel the previous example through `FB.audio.stop()`. The results screen can replay a missed sound.
 
 ## Offline and updates
@@ -114,14 +126,14 @@ Sound specs (`js/core/audio.js` `play`): `{kind:'note', midi}`, `{kind:'pos', s,
 
 ## Testing
 
-- `tests/index.html` + `tests/tests.js`: about 116,000 checks. Use HTTP for all checks. The final result waits for asynchronous image dimensions, pixel checks and app shell verification. The count varies with randomized questions. The test page injects an in-memory `FB.testStorage` before loading storage.js so tests never need the learner’s save. Theory math, every card's fields, 300 random runs of every generator at every level, every session builder, the fill-in checker, touch and swipe handling, level introductions, failed saves, a render of every question type and audio tuning.
+- `tests/index.html` + `tests/tests.js`: about 116,000 checks. Use HTTP for all checks. The final result waits for asynchronous image dimensions, pixel checks and app shell verification. The count varies with randomized questions. The test page injects an in-memory `FB.testStorage` before loading storage.js so tests never need the learner’s save. Theory math, every card's fields, 300 random runs of every generator at every level, every session builder, the fill-in checker, touch and swipe handling, level introductions, test access, study piles, Library search, Explorer controls, transfer validation and undo, failed saves, a render of every question type and audio tuning.
 - Agents with a browser tool can read `document.title` (`PASS (...)` / `FAIL (...)`) or `window.TEST_RESULTS`.
 
 ## Adding things
 
 | Task | Where |
 |---|---|
-| New flash card / term / fact | `js/content/cards-*.js` (see CONTENT-GUIDE) |
+| New study topic or reference | `js/content/cards-*.js` and `js/content/study.js` for lessons, `js/screens/library.js` for Library entries (see CONTENT-GUIDE) |
 | New computed question type | Function in `G` in `js/quiz/generators.js`, then list its name in a level's `gen` in `levels.js` |
 | New question UI type | New `js/modes/x.js` registering `FB.modes.x = {render}`; add to `index.html`, `tests/index.html`, `sw.js` |
 | New screen | `js/screens/x.js` registering `FB.screens.x`; add a route in `app.js` |

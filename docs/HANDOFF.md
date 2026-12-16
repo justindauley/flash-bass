@@ -4,6 +4,27 @@ Newest first. Format from AGENTS.md section 8. Keep each entry under 15 lines.
 
 ---
 
+## 2026-12-16 · v1.3.0 for independent review
+
+- **Done** · [Certain] Local branch `codex/v1.3` includes the playing lessons and study piles (`42ef70b`), Explore and the Bass Library (`f040b0a`) and manual progress transfer (`73fc0a5`). Main remains on v1.2.0.
+- **Done** · Each of five question modules earns a check for one full round at any score. All five open the test, which needs 80%. Ear Training mixes higher and lower with no string letters on its diagrams. The 162 study cards are separate from quizzes.
+- **Checked** · [Certain] Local Chrome over HTTP reported `PASS: all 115863 checks passed` for the code commit. At 375 × 667, all ten Level 1 and 4 rounds, both study piles and the Level 4 and 5 shape lessons worked. All 39 files cached. The app reopened with the server off.
+- **Checked** · [Certain] Transferred a downloaded file with 1,924 XP into a second disposable Chrome context. Bad input, cancel, repeated import, local settings, reload and undo behaved as expected.
+- **Money impact** · None. Personal learning tool.
+- **Needs your decision** · I recommend independent review before publishing v1.3.
+- **Later** · Verify the share sheet, iCloud Drive, sound and offline launch on real Apple devices. Earlier saves retain scores and earned levels. The new checklists and card piles start fresh because earlier versions did not save those choices.
+- **Next** · Give the next reviewer the checklist below. Start with progress transfer.
+
+### Reviewer checklist for v1.3
+
+1. Use a disposable profile. Run `tests/index.html` over HTTP. Start with `js/core/storage.js` and `js/screens/transfer.js`. Try an older save, stale preview, broken file, blocked write and undo after reload. Confirm that the source, device settings and prior scores are safe. Check the Files picker on iPhone or iPad if available.
+2. At 375px, try quitting early and finishing poorly. Try the test link directly and with Unlock all levels. Only five finished modules on that level should count. Verify 80% passes and a failed test keeps the checks.
+3. Compare each level’s study topics with the answers it tests. Flip, swipe, change piles and reload. Check that neither XP nor quiz mastery changes.
+4. Hear both comparison directions, check the answer and look for letters on the Ear Training diagram. Check that Tap and Explore still label strings. Try each Explore radio choice and the shapes lesson.
+5. Check player and recording credits, historical dates and gear claims against sources in `js/screens/library.js`. Search across sections. Verify that optional material stays out of quizzes and scores. Check offline navigation after the first visit.
+
+---
+
 ## 2026-12-16 · v1.2.0 combined build for review
 
 - **Done** · Local `integration/v1.2` includes the app (`c3bb55e`), guided lesson (`95223b9`) and phone icons (`0a9fb60`). The two local merge commits are `0977fc3` and `07b8481`. No changes to `main` or the live site.
