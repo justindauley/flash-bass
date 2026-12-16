@@ -3,7 +3,7 @@
  * Key: "flashbass.v1". Schema documented in docs/ARCHITECTURE.md ("Saved progress").
  *
  * Mastery uses a simple Leitner box per item id: box 0 (new/missed) to 5 (solid).
- * Right answer: box + 1. Wrong answer: back to box 0. Flash card ratings move it too.
+ * Right answer: box + 1. Wrong answer: back to box 0. Study piles are independent.
  * "Mastered" = box 3 or higher.
  */
 (function () {
@@ -30,6 +30,7 @@
       stars: {},          // { "1": 0..3 } best Level Test result per level
       bestCombo: 0,
       streak: { count: 0, lastDay: null },
+      previousTransfer: null, // last local progress replaced in Settings
       completed: {},     // e.g. 2-tap for a finished Level 2 Tap round
       study: {},         // card id -> { confident, at }
       items: {},          // { [itemId]: { box, seen, right, last, lvl } }
@@ -102,9 +103,13 @@
   }
   refresh();
 
-  function mutate(fn) {
-    var canWrite = refresh(true);
+  function mutate(fn, immediate) {
+    var canWrite = refresh(!immediate);
+    // Transfers replace state instead of editing it. Never queue a delayed replacement.
+    if (immediate && (!canWrite || pending.length)) return false;
+    var original = state;
     var result = fn(), recovering = pending.length > 0;
+    if (immediate && !result) return false;
     if (canWrite) {
       try { storage().setItem(KEY, JSON.stringify(state)); }
       catch (e) { canWrite = false; }
@@ -112,6 +117,9 @@
     if (canWrite) {
       pending.length = 0;
       if (recovering && FB.toast) FB.toast('Progress is saving again.');
+    } else if (immediate) {
+      state = original;
+      return false;
     } else {
       pending.push(fn);
       if (!recovering && FB.toast) FB.toast('Progress could not be saved. Keep this tab open. We’ll retry on your next action.', 'warn');
@@ -137,7 +145,95 @@
     return { title: cur.title, min: cur.min, next: next };
   }
 
+  // A handoff is one snapshot. Sound, practice overrides and any undo copy stay on this device.
+  var PROGRESS = ['xp', 'unlockedLevel', 'stars', 'bestCombo', 'streak', 'completed', 'study', 'items', 'stats'];
+  var FILE_TYPE = 'flashbass-progress';
+  var MAX_BYTES = 5 * 1024 * 1024;
+
+  function progressOf(saved) {
+    var data = {};
+    PROGRESS.forEach(function (key) { data[key] = saved[key]; });
+    return data;
+  }
+
+  function validProgress(p) {
+    function map(o) { return o && typeof o === 'object' && !Array.isArray(o); }
+    function fields(o, keys) {
+      return map(o) && Object.keys(o).length === keys.length &&
+        keys.every(function (k) { return Object.prototype.hasOwnProperty.call(o, k); });
+    }
+    function count(n) { return Number.isSafeInteger(n) && n >= 0; }
+    function level(n) { return count(n) && n >= 1 && n <= FB.content.levels.length; }
+    function entries(o, check) {
+      return map(o) && Object.keys(o).every(function (k) {
+        return k.length > 0 && k.length <= 256 && !(k in Object.prototype) &&
+          !/[\x00-\x1f]/.test(k) && check(k, o[k]);
+      });
+    }
+    function day(d) {
+      return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+        Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
+    }
+    return fields(p, PROGRESS) && count(p.xp) && level(p.unlockedLevel) && count(p.bestCombo) &&
+      fields(p.stats, ['answered', 'right', 'sessions']) && count(p.stats.answered) &&
+      count(p.stats.right) && p.stats.right <= p.stats.answered && count(p.stats.sessions) &&
+      fields(p.streak, ['count', 'lastDay']) && count(p.streak.count) &&
+      (p.streak.count === 0 ? p.streak.lastDay === null : day(p.streak.lastDay)) &&
+      entries(p.stars, function (k, n) { return String(+k) === k && level(+k) && count(n) && n <= 3; }) &&
+      entries(p.completed, function (k, v) {
+        var m = /^([1-9]\d*)-([a-z]+)$/.exec(k);
+        return m && level(+m[1]) && PRACTICE.indexOf(m[2]) >= 0 && v === true;
+      }) &&
+      entries(p.study, function (k, v) {
+        return fields(v, ['confident', 'at']) && typeof v.confident === 'boolean' && count(v.at);
+      }) &&
+      entries(p.items, function (k, v) {
+        return !/:(fill|spot)$/.test(k) && fields(v, ['box', 'seen', 'right', 'last', 'lvl']) &&
+          count(v.box) && v.box <= 5 && count(v.seen) && count(v.right) && v.right <= v.seen &&
+          count(v.last) && (v.lvl === 0 || level(v.lvl));
+      });
+  }
+
+  function exportProgress() {
+    if (!refresh()) return null;
+    var data = progressOf(state);
+    if (!validProgress(data)) return null;
+    return JSON.stringify({ format: FILE_TYPE, version: 1, exportedAt: Date.now(), progress: data });
+  }
+
+  // Parse first, compare in Settings, then require a separate explicit confirmation.
+  function previewTransfer(text) {
+    var undo = text === undefined, file;
+    if (!undo) {
+      if (typeof text !== 'string' || text.length > MAX_BYTES) return null;
+      try { file = JSON.parse(text); } catch (e) { return null; }
+      if (!file || file.format !== FILE_TYPE || file.version !== 1 ||
+        !Number.isSafeInteger(file.exportedAt) || file.exportedAt <= 0 || file.exportedAt > 8640000000000000) return null;
+    }
+    if (!refresh() || pending.length) return null;
+    var before = progressOf(state), incoming = undo ? state.previousTransfer : file.progress;
+    if (!validProgress(before) || !validProgress(incoming)) return null;
+    return { before: before, incoming: incoming, at: undo ? null : file.exportedAt, undo: undo,
+      same: JSON.stringify(before) === JSON.stringify(incoming) };
+  }
+
+  function confirmTransfer(plan) {
+    if (!plan || plan.same || !validProgress(plan.incoming)) return false;
+    return mutate(function () {
+      var before = progressOf(state);
+      if (!validProgress(before) || JSON.stringify(before) !== JSON.stringify(plan.before) ||
+        (plan.undo && JSON.stringify(state.previousTransfer) !== JSON.stringify(plan.incoming))) return false;
+      // Swap in one write, so restoring a backup can also be reversed.
+      state = Object.assign({}, state, progressOf(plan.incoming), { previousTransfer: before });
+      return true;
+    }, true);
+  }
+
   FB.store = {
+    exportProgress: exportProgress,
+    previewTransfer: previewTransfer,
+    confirmTransfer: confirmTransfer,
+    transferLimit: MAX_BYTES,
     RANKS: RANKS,
     get: function () { refresh(); return state; },
     settings: function () { return state.settings; },

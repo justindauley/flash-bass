@@ -452,6 +452,21 @@
       ok(!FB.store.progress(3).ready, 'separate level');
       FB.engine.start('test', 2, root);
       ok(root.querySelector('.mode-test'), 'test route opens');
+      FB.store.setSetting('unlockAll', false);
+      FB.gen.build = function () { return [q, q, q, q, q]; };
+      function takeTest(hits) {
+        FB.engine.start('test', 2, root);
+        for (var j = 0; j < 5; j++) {
+          Array.from(root.querySelectorAll('.choice')).find(function (b) {
+            return (b.querySelector('.label').textContent === q.answer) === (j < hits);
+          }).click();
+          root.querySelector('.feedback .primary').click();
+        }
+      }
+      takeTest(3);
+      ok(!FB.store.isUnlocked(3) && !FB.store.stars(2) && FB.store.progress(2).ready, 'failed test keeps checks for retry');
+      takeTest(4);
+      ok(FB.store.isUnlocked(3) && FB.store.stars(2) === 1, 'exactly 80% passes and opens the next level');
     } finally {
       FB.gen.build = build;
       FB.audio.stop();
@@ -949,6 +964,109 @@
     eq(search.value, '', 'choosing a topic clears search');
     ok(mount.querySelector('.library-body button'), 'jargon includes audio examples');
     eq(FB.testStorage.getItem('flashbass.v1'), saved, 'library leaves progress unchanged');
+  });
+
+  section('v1.3: transfer progress without settings or double counting', function () {
+    var store = FB.store, db = FB.testStorage, key = 'flashbass.v1';
+    var original = db.getItem(key), put = db.setItem, other;
+    try {
+      store.reset();
+      store.addXP(130);
+      store.complete(1, 'tap');
+      store.sortCard('part-neck', true);
+      store.recordAnswer('ear:open:E', true, 1);
+      store.recordAnswer('interval:F#:Bb', false, 4);
+      store.touchStreak();
+      store.setStars(1, 2);
+      store.unlock(2);
+      store.setBestCombo(7);
+      store.setSetting('unlockAll', true);
+      var file = store.exportProgress(), data = JSON.parse(file);
+      ok(data && data.format === 'flashbass-progress' && data.version === 1, 'versioned progress file');
+      ok(!('settings' in data.progress) && !('previousTransfer' in data.progress), 'device choices and undo stay local');
+      store.reset();
+      store.setSetting('sound', false);
+      store.addXP(190);
+      var local = db.getItem(key), preview = store.previewTransfer(file);
+      eq(db.getItem(key), local, 'preview makes no changes');
+      ok(preview && preview.before.xp === 190 && preview.incoming.xp === 130, 'comparison includes both scores');
+      ok(store.confirmTransfer(preview), 'confirm the replacement');
+      var result = store.get();
+      ok(!result.settings.sound && !result.settings.unlockAll, 'keep this device’s choices');
+      eq(JSON.parse(store.exportProgress()).progress, data.progress, 'round trip includes piles, checks, stars, mastery and streak');
+      ok(store.progress(1).done.indexOf('tap') >= 0 && result.study['part-neck'].confident, 'both module and pile ready');
+      var saved = db.getItem(key);
+      ok(store.previewTransfer(file).same && !store.confirmTransfer(store.previewTransfer(file)), 'same file is a no-op');
+      eq(saved, db.getItem(key), 'same file does not replace undo');
+      ok(store.confirmTransfer(store.previewTransfer()), 'restore this device after reload');
+      eq(store.get().xp, 190, 'undo restored original score');
+      eq(store.get().previousTransfer, data.progress, 'restoring can also be undone');
+      eq(store.get().previousTransfer.previousTransfer, undefined, 'one backup only');
+      other = store.previewTransfer(file);
+      store.addXP(1);
+      ok(!store.confirmTransfer(other) && store.get().xp === 191, 'refuse stale confirmation');
+      other = store.previewTransfer(file);
+      saved = db.getItem(key);
+      db.setItem = function () { throw Error('no space'); };
+      ok(!store.confirmTransfer(other) && !store._saveFailing(), 'failed import never queued');
+      eq(db.getItem(key), saved, 'failed import preserves current save and undo');
+      store.addXP(2);
+      ok(!store.previewTransfer(file) && !store.confirmTransfer(other), 'block transfer until queued answers save');
+      db.setItem = put;
+      store.addXP(3);
+      eq(store.get().xp, 196, 'normal writes retry without replaying the failed import');
+      var root = document.createElement('div');
+      FB.screens.settings(root);
+      ok(root.querySelector('.transfer-download') && root.querySelector('.transfer-open'), 'both file actions');
+      root.querySelector('.transfer-undo').click();
+      ok(root.querySelector('.transfer-warning') && root.querySelector('.transfer-confirm'), 'show regression and wait');
+      root.querySelector('.transfer-preview .ghost').click();
+      eq(store.get().xp, 196, 'cancel keeps scores');
+      eq(root.querySelector('.transfer-confirm'), null, 'dismissed preview');
+    } finally {
+      db.setItem = put;
+      if (original === null) db.removeItem(key); else put(key, original);
+      store._refresh();
+    }
+  });
+
+  section('v1.3: reject invalid files before touching the current save', function () {
+    var store = FB.store, db = FB.testStorage, key = 'flashbass.v1', original = db.getItem(key);
+    try {
+      store.reset();
+      var file = store.exportProgress(), before = db.getItem(key);
+      ['{', '{}', 'null', '[]', '{"xp":12}', 'x'.repeat(store.transferLimit + 1)].forEach(function (raw) {
+        eq(store.previewTransfer(raw), null, 'reject unreadable or unrelated file');
+      });
+      [
+        function (f) { f.version = 2; },
+        function (f) { f.exportedAt = 'today'; },
+        function (f) { delete f.progress.study; },
+        function (f) { f.progress.unlockedLevel = 99; },
+        function (f) { f.progress.xp = -5; },
+        function (f) { f.progress.settings = { sound: true }; },
+        function (f) { f.progress.stars[1] = 4; },
+        function (f) { f.progress.stats.right = 2; },
+        function (f) { f.progress.completed['1-test'] = true; },
+        function (f) { f.progress.completed['1-mc'] = 1; },
+        function (f) { f.progress.study.x = { confident: 1, at: 2 }; },
+        function (f) { f.progress.streak = { count: 2, lastDay: '2025-02-30' }; },
+        function (f) { f.progress.items = []; },
+        function (f) { f.progress.items.x = { seen: 1, right: 1, box: 6, last: 5, lvl: 1 }; },
+        function (f) { f.progress.study = JSON.parse('{"__proto__":{"confident":true,"at":1}}'); }
+      ].forEach(function (change, i) {
+        var bad = JSON.parse(file);
+        change(bad);
+        eq(store.previewTransfer(JSON.stringify(bad)), null, 'reject damaged file ' + i);
+      });
+      eq(db.getItem(key), before, 'bad input cannot replace a save');
+      db.setItem(key, 'unreadable');
+      ok(!store.exportProgress() && !store.previewTransfer(file), 'never export defaults or overwrite unreadable local save');
+      eq(db.getItem(key), 'unreadable', 'original still in place');
+    } finally {
+      if (original === null) db.removeItem(key); else db.setItem(key, original);
+      store._refresh();
+    }
   });
 
   // ---------------- Render smoke test ----------------

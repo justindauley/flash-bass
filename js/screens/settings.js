@@ -5,7 +5,7 @@
   'use strict';
   var FB = window.FB, U = FB.util, el = U.el;
 
-  FB.screens.settings = function (root) {
+  FB.screens.settings = function (root, message) {
     var st = FB.store.get(), set = st.settings;
 
     function toggle(key, label, help, after) {
@@ -35,11 +35,12 @@
           stat(String(st.xp), 'XP'), stat(String(st.stats.answered), 'Answers'), stat(acc + '%', 'Accuracy')),
         el('div', { class: 'stat-row' },
           stat(String(mastered), 'Items mastered'), stat(String(st.bestCombo), 'Best combo'), stat(String(st.stats.sessions), 'Practice days'))),
+      FB.screens.transfer(root, message),
       el('section', { class: 'card-box' },
-        el('h2', { class: 'section-title', text: 'Progress' }),
+        el('h2', { class: 'section-title', text: 'Local save' }),
         el('p', { class: 'muted small', text: 'Progress is saved in this browser on this device only.' }),
         el('button', { class: 'btn danger', type: 'button', text: 'Reset all progress', onclick: function () {
-          if (window.confirm('Erase all XP, stars, streak and card history on this device? This cannot be undone.')) {
+          if (window.confirm('Erase all progress, card piles and the undo copy on this device? This cannot be undone.')) {
             FB.store.reset();
             location.hash = '#/';
           }

@@ -562,3 +562,14 @@ input, button, select, summary { touch-action: manipulation; }
 .library-body .glyph { width: 16px; height: 16px; color: var(--accent); }
 
 .library-link .mix-symbol { color: #d1baff; background: #433464; }
+
+/* Manual device transfer */
+.transfer-panel p { margin: 8px 0 12px; }
+.transfer-actions:not([hidden]) { display: grid; gap: 10px; }
+.transfer-status:not(:empty) { margin-top: 12px; color: var(--info); }
+.transfer-preview { scroll-margin: 12px 0 calc(var(--nav-h) + 16px); }
+.transfer-summary { display: grid; grid-template-columns: 1fr auto; gap: 3px;
+  padding: 12px; margin-bottom: 8px; background: var(--bg2); border-radius: 12px; }
+.transfer-summary b { color: var(--info); }
+.transfer-summary span { grid-column: 1 / -1; font-size: .88rem; color: var(--muted); }
+.transfer-warning { color: var(--accent2); }
