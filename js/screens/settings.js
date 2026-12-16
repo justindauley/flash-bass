@@ -15,7 +15,7 @@
     }
 
     var vol = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(set.volume), 'aria-label': 'Volume',
-      onchange: function (e) { FB.store.setSetting('volume', parseFloat(e.target.value)); FB.audio.playNote(33); } });
+      onchange: function (e) { FB.store.setSetting('volume', parseFloat(e.target.value)); FB.audio.playNote(FB.theory.STRINGS[1].midi); } });
 
     var acc = st.stats.answered ? Math.round((st.stats.right / st.stats.answered) * 100) : 0;
     var mastered = Object.keys(st.items).filter(function (k) { return st.items[k].box >= 3; }).length;
@@ -27,7 +27,7 @@
         el('label', { class: 'setting' }, el('div', {}, el('strong', { text: 'Volume' })), vol),
         toggle('octaveUp', 'Phone speaker boost', 'Plays notes one octave higher. Phone speakers can\'t play the lowest bass notes; use headphones for the real sound.'),
         el('div', { class: 'setting' }, el('div', {}, el('strong', { text: 'Test sound' }), el('div', { class: 'muted small', text: 'Plays E A D G. Silent? Turn your phone\'s silent mode off, turn the volume up, or try headphones.' })),
-          el('button', { class: 'btn ghost small', type: 'button', text: '▶ Play', onclick: function () { FB.audio.playSeq([28, 33, 38, 43], 0.5); } })),
+          el('button', { class: 'btn ghost small', type: 'button', text: '▶ Play', onclick: function () { FB.audio.playSeq(FB.theory.STRINGS.map(function (s) { return s.midi; }), 0.5); } })),
         toggle('unlockAll', 'Unlock all levels', 'Skip ahead without passing Level Tests')),
       el('section', { class: 'card-box' },
         el('h2', { class: 'section-title', text: 'Your stats' }),

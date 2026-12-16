@@ -397,12 +397,12 @@
       eq(right, false, 'tapping the root misses the fifth');
       eq(opts.q.revealSound, q.revealSound, 'keep only the interval example');
     } });
-    mount.querySelector('.fb-tap[data-s="' + q.dots[0].s + '"][data-f="' + q.dots[0].f + '"]').dispatchEvent(new Event('click'));
+    mount.querySelector('.fb-tap[data-s="' + q.dots[0].s + '"][data-f="' + q.dots[0].f + '"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     q = G.tapOpenString(FB.content.level(1));
     FB.modes.tap.render(q, FB.util.clear(mount), { answer: function (right, opts) {
       eq(opts.q.revealSound, { kind: 'pos', s: q.targets[0].s, f: 0 }, 'one open string example');
     } });
-    mount.querySelector('.fb-tap[data-f="1"]').dispatchEvent(new Event('click'));
+    mount.querySelector('.fb-tap[data-f="1"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 
   section('flash: flip first, then swipe to rate', function () {
@@ -545,6 +545,47 @@
       var ids = q.pairs.map(function (p) { return p.id; });
       ok(ids.indexOf('th-chord') < 0 || ids.indexOf('th-triad') < 0, 'no ambiguous chord board');
     });
+  });
+
+  section('Touch on the board and beginner introductions', function () {
+    var hits = [], board = FB.svg.fretboard({ lo: 0, hi: 4, onTap: function (s, f) { hits.push([s, f]); } });
+    var rect = board.querySelector('.fb-tap');
+    if (window.PointerEvent) {
+      function touch(type, x) {
+        rect.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 9, isPrimary: true,
+          clientX: x, clientY: 20, bubbles: true }));
+      }
+      touch('pointerdown', 5);
+      touch('pointerup', 6);
+      eq(hits, [[0,0]], 'touch without a synthesized click');
+      rect.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+      eq(hits.length, 1, 'touch with a synthesized click counts once');
+      touch('pointerdown', 5);
+      touch('pointerup', 50);
+      touch('pointerdown', 5);
+      touch('pointercancel', 5);
+      touch('pointerup', 5);
+      eq(hits.length, 1, 'scroll and cancelled gestures do not play');
+    }
+    var root = document.createElement('div'), unlock = FB.store.get().settings.unlockAll;
+    try {
+      FB.store.setSetting('unlockAll', true);
+      FB.screens.home(root);
+      eq(root.querySelectorAll('a.level-node').length, 5, 'all five levels accessible');
+      eq(root.querySelector('.daily').getAttribute('href'), '#/play/mix/5', 'mix covers unlocked levels');
+      ok(root.querySelector('.hero .poster'), 'four-string artwork on home');
+      FB.content.levels.forEach(function (L) {
+        FB.screens.level(root, L.id);
+        var tip = root.querySelector('.lesson').textContent;
+        eq(root.querySelectorAll('.mode-tile').length, 6, 'six practice choices after the lesson');
+        ok(root.querySelector('.test-tile'), 'level test still available');
+        if (L.id === 3) ok(/R marks the root/.test(tip), 'R introduced');
+        if (L.id === 4) ok(/♭3/.test(tip) && /♭7/.test(tip), 'lowered degrees introduced');
+        if (L.id === 5) ok(['maj7','min7','dom7'].every(function (type) {
+          return tip.indexOf(T.chordNotes('C', type).map(T.pretty).join(' ')) >= 0;
+        }), 'teach the three seventh chords before practice');
+      });
+    } finally { FB.store.setSetting('unlockAll', unlock); }
   });
 
   // ---------------- Render smoke test ----------------

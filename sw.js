@@ -3,10 +3,10 @@
  * IMPORTANT: when you add, rename or remove a file, update FILES below AND bump CACHE,
  * or phones will keep the old version. See docs/ARCHITECTURE.md.
  */
-var CACHE = 'flashbass-v1.2.0-dev3';
+var CACHE = 'flashbass-v1.2.0';
 var FILES = [
-  './', './index.html', './manifest.webmanifest', './css/styles.css', './assets/icon.svg',
-  './js/core/util.js', './js/core/theory.js', './js/core/storage.js', './js/core/audio.js', './js/core/svg.js', './js/core/diagrams.js',
+  './', './index.html', './manifest.webmanifest', './css/styles.css', './assets/icon.svg', './assets/icon-180.png',
+  './js/core/util.js', './js/core/theory.js', './js/core/storage.js', './js/core/audio.js', './js/core/svg.js', './js/core/diagrams.js', './js/core/art.js',
   './js/content/levels.js', './js/content/cards-basics.js', './js/content/cards-theory.js', './js/content/cards-history.js',
   './js/quiz/generators.js', './js/quiz/builder.js', './js/quiz/engine.js',
   './js/modes/common.js', './js/modes/multiple-choice.js', './js/modes/ear-training.js', './js/modes/fill-blank.js',

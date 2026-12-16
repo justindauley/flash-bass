@@ -11,10 +11,14 @@
 (function () {
   'use strict';
   var FB = window.FB, U = FB.util, el = U.el;
-  FB.VERSION = '1.1.0';
+  FB.VERSION = '1.2.0';
 
   var app = document.getElementById('app');
   var nav = document.getElementById('nav');
+
+  Array.prototype.forEach.call(nav.querySelectorAll('a'), function (link) {
+    link.querySelector('span').appendChild(FB.art.icon(link.dataset.route));
+  });
 
   function route() {
     FB.audio.stop();

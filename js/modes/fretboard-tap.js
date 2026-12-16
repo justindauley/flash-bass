@@ -41,7 +41,7 @@
       });
       var wrap = el('div', { class: 'visual visual-fretboard tap-board' + (q.view[1] - q.view[0] > 7 ? ' wide' : '') }, board);
       mount.appendChild(wrap);
-      var hint = q.view[0] > 0 ? 'Use frets ' + q.view[0] + ' to ' + q.view[1] + '.' : 'Open strings are left of the nut.';
+      var hint = q.view[0] > 0 ? 'Use frets ' + q.view[0] + ' to ' + q.view[1] + '.' : 'For open strings, tap a letter or the line left of the nut.';
       if (q.view[1] - q.view[0] > 7) hint += ' Slide the neck sideways to see more frets.';
       mount.appendChild(el('p', { class: 'q-hint', text: hint }));
       C.bindKeys(null);

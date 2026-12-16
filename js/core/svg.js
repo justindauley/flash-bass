@@ -147,10 +147,32 @@
           var cw = ff === 0 ? LABEL_W + OPEN_W : FW;
           taps.appendChild(s('rect', {
             x: ff === 0 ? 0 : xOf(ff) - cw / 2, y: yOf(ss) - SG / 2, width: cw, height: SG, class: 'fb-tap',
-            'data-s': ss, 'data-f': ff,
-            onclick: function () { opts.onTap(ss, ff); }
+            'data-s': ss, 'data-f': ff
           }));
         })(st, f);
+      }
+      // A phone can deliver a full touch without synthesizing a click on an SVG rect.
+      // Accept a stationary touch once. Let the browser own scrolling and mouse clicks.
+      var start = null, handled = false;
+      taps.addEventListener('pointerdown', function (e) {
+        handled = false;
+        start = e.pointerType === 'touch' && e.isPrimary !== false
+          ? { id: e.pointerId, target: e.target, x: e.clientX, y: e.clientY } : null;
+      });
+      taps.addEventListener('pointercancel', function () { start = null; });
+      taps.addEventListener('pointerup', function (e) {
+        if (!start || e.pointerId !== start.id) return;
+        var p = start;
+        start = null;
+        handled = true;
+        if (e.target === p.target && Math.hypot(e.clientX - p.x, e.clientY - p.y) <= 10) tapSpot(p.target);
+      });
+      taps.addEventListener('click', function (e) {
+        if (!handled || !e.detail) tapSpot(e.target);
+        handled = false;
+      });
+      function tapSpot(target) {
+        if (target.hasAttribute('data-f')) opts.onTap(+target.getAttribute('data-s'), +target.getAttribute('data-f'));
       }
       root.appendChild(taps);
     }
