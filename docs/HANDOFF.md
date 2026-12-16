@@ -4,6 +4,18 @@ Newest first. Format from AGENTS.md section 8. Keep each entry under 15 lines.
 
 ---
 
+## 2026-12-16 · v1.3.0 reviewed and published (Claude)
+
+- **Done** · [Certain] Independent review of `codex/v1.3` (`d42dd8d`) found nothing to fix now. The owner approved publishing. `main` was fast-forwarded from `19b5446` to `d42dd8d` and pushed. Notes: `docs/reviews/2026-12-16-claude-v1.3.md`.
+- **Checked** · [Certain] Local `PASS: all 115916 checks passed`. Live after the Pages build: `PASS: all 115852 checks passed`, version 1.3.0, cache `flashbass-v1.3.0`. Counts vary between runs because some tests use random questions.
+- **Checked** · [Certain] A real v1.2 save opened in v1.3 with scores, levels and settings intact. Transfer, the five-module test unlock, an exact 80% pass, study piles, ear comparisons and Library search behaved as intended.
+- **Money impact** · None. Personal learning tool.
+- **Needs your decision** · None.
+- **Later** · `js/screens/library.js:43` says the StingRay 5 came out in 1987; Wikipedia says 1988, and the Music Man links at lines 33-34 are dead. `js/screens/transfer.js:79` blames the file when this device's own save is damaged. Not yet tried on real Apple devices: Files picker, Share sheet, iCloud Drive transfer, offline launch, speaker sound and finger swipes.
+- **Next** · Owner: try one transfer between iPhone and iPad on the live site.
+
+---
+
 ## 2026-12-16 · v1.3.0 for independent review
 
 - **Done** · [Certain] Local branch `codex/v1.3` includes the playing lessons and study piles (`42ef70b`), Explore and the Bass Library (`f040b0a`) and manual progress transfer (`73fc0a5`). Main remains on v1.2.0.

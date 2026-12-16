@@ -2,6 +2,12 @@
 
 Owner decisions. Newest first. Add a line when the owner decides something; don't re-ask settled questions.
 
+## 2026-12-16 (after the v1.3 review)
+
+| Decision | Choice | Notes |
+|---|---|---|
+| Publish v1.3 | Owner approved merging and publishing v1.3 | Approved after an independent review found nothing to fix now. The approval covers v1.3 only. |
+
 ## 2026-12-16 (after playing v1.2)
 
 | Decision | Choice | Notes |

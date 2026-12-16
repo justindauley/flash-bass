@@ -2,7 +2,7 @@
 
 A phone-friendly way to learn right-handed four-string electric bass from scratch. This is a personal learning tool. See `docs/DECISIONS.md`.
 
-**Version 1.3.0** is ready for review on the local `codex/v1.3` branch. [The live app](https://justindauley.github.io/flash-bass/) runs v1.2.0 from `main`. The owner decides when to publish.
+**Version 1.3.0** is live. [The live app](https://justindauley.github.io/flash-bass/) runs from `main`, published on 2026-12-16 after an independent review. The owner decides when to publish each update.
 
 ## Run it
 
