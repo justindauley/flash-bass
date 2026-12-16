@@ -38,6 +38,8 @@ Each level starts with a short explanation. The 140 cards split across the level
 
 ## Level 4 · Shapes & Scales
 
+Choose **Learn the shapes** here or in Explorer. Pick a root, then hear R, compare 3 with ♭3 and compare 7 with ♭7. Replay any step without affecting scores.
+
 - Count from the root as 1. In the major scale pattern W W H W W W H, W means a whole step and H a half step. Practice scale degrees in eight major keys.
 - Lower the third or seventh of the major scale one fret to make ♭3 or ♭7. Compare minor and major thirds. Build the minor pentatonic scale using 1, ♭3, 4, 5 and ♭7.
 - Recognize a whole step, thirds, fourths, fifths and octaves on the neck. Name the pitch a third, fourth or fifth above a note. Practice a root-fifth pattern.
@@ -45,6 +47,8 @@ Each level starts with a short explanation. The 140 cards split across the level
 - Hear the difference between a minor third, major third, perfect fourth, perfect fifth and octave.
 
 ## Level 5 · Chords & Legends
+
+Open **Learn the shapes** and try the last step. Switch between major, dominant and minor seventh chords on the same root. Follow the dots to see which note moves.
 
 - Build major and minor triads. Play their notes one at a time as an arpeggio. Listen for major versus minor and revisit the intervals from Level 4.
 - Read seventh chord symbols and spell the missing seventh. Major 7 (maj7) uses 1 3 5 7, dominant 7 (7) uses 1 3 5 ♭7 and minor 7 (m7) uses 1 ♭3 5 ♭7.

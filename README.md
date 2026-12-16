@@ -2,7 +2,7 @@
 
 A phone-friendly way to learn right-handed four-string electric bass from scratch. This is a personal learning tool. See `docs/DECISIONS.md`.
 
-**Version 1.2.0** is on the local `codex/v1.2` branch for review. [The live app](https://justindauley.github.io/flash-bass/) runs from `main`. Only the owner decides when to merge and publish.
+**Version 1.2.0** is on the local `integration/v1.2` branch for review. [The live app](https://justindauley.github.io/flash-bass/) runs from `main`. Only the owner decides when to merge and publish.
 
 ## Run it
 
@@ -10,15 +10,15 @@ A phone-friendly way to learn right-handed four-string electric bass from scratc
 2. Choose **Start playing** and read the short lesson. Try Flash Cards first. Tap or swipe to reveal an answer. On the back, swipe left for Again or right for Got it. Buttons also work.
 3. To try every level, turn on **Unlock all levels** in Settings. Switching it off returns to your earned level.
 4. On your phone, open the live site and use **Add to Home Screen**. A browser saves progress on that device for that site. Local files, localhost and the live site can each have separate saves.
-5. To run checks, open http://localhost:8765/tests/index.html while the server is running, or open `tests/index.html` directly in Chrome. Tests use temporary memory for saves.
+5. To run checks, open http://localhost:8765/tests/index.html while the server is running. Wait for the final result. Opening the file directly skips some icon checks. Tests use temporary memory for saves.
 
 ## What's in it
 
 - **Five levels** include 140 cards and 38 question generators. See [Curriculum](docs/CURRICULUM.md).
 - **Six modes** include Flash Cards, Multiple Choice, Matching, Fill in the Blank, Fretboard Tap and Ear Training. Each level also has a test. Score at least 80% to pass.
 - **Daily Mix** draws on unlocked levels. Earn XP, ranks, streaks and test stars.
-- **Explore** lets you hear notes and highlight a scale or chord on the neck. The glossary has every card.
-- **Original sound and artwork** use synthesized notes and drawings made in code. The Apple home screen icon is a local 180 × 180 PNG.
+- **Explore** lets you hear notes and highlight a scale or chord on the neck. Choose **Learn the shapes** here or in Level 4 or 5 to try four short exercises. The glossary has every card.
+- **Original sound and artwork** use synthesized notes and drawings made in code. The local installation icons include an Apple touch icon and regular and maskable PNGs.
 
 ## Folder map
 

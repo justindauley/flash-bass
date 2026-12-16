@@ -4,6 +4,27 @@ Newest first. Format from AGENTS.md section 8. Keep each entry under 15 lines.
 
 ---
 
+## 2026-12-16 · v1.2.0 combined build for review
+
+- **Done** · Local `integration/v1.2` includes the app (`c3bb55e`), guided lesson (`95223b9`) and phone icons (`0a9fb60`). The two local merge commits are `0977fc3` and `07b8481`. No changes to `main` or the live site.
+- **Done** · Levels 4 and 5 open Learn the shapes in `js/screens/explore.js`. The app and test pages load the required scripts. `index.html`, `manifest.webmanifest` and `sw.js` use the final icons in `assets/icons/`.
+- **Checked** · [Certain] Chrome over local HTTP showed `PASS: all 115748 checks passed`. Image and file checks ran. All 12 scripted sessions at 375 × 667 completed. The disposable profile kept 1,920 XP and 96 of 100 answers correct after reload.
+- **Checked** · [Certain] The C♯ and B♭ lesson paths preserved scores. After the server stopped, Chrome reopened the lesson, quiz and icons. All 36 entries were cached.
+- **Money impact** · None. Personal learning tool.
+- **Needs your decision** · I recommend independent review before merging into `main`.
+- **Later** · Verify speaker sound, home screen installation and live offline behavior on a real phone.
+- **Next** · Give the checklist below to a reviewer who did not build these changes.
+
+### Reviewer checklist for the combined build
+
+1. Use a disposable browser profile and serve the checkout locally. Open `tests/index.html` over HTTP and wait for the final result, including the icon checks. Check `js/core/storage.js` first. If a save fails at 100 XP with 10 more pending, another tab saves 50 and the first retries, expect 160 XP. Blocking backup must preserve the damaged original.
+2. At 375 px try all six modes at Levels 1 and 4. Check swipes, hidden answer labels, enlarged diagrams, clickable string letters and rapid replay. One first-try miss in 15 matching pairs should give 14 correct in Results and Settings. Slide the Level 3 neck without submitting an answer. Check that all its Tap targets are fretted.
+3. From Levels 4 and 5 open Learn the shapes. Try C♯ and B♭ through all four steps. Compare the three seventh chords and the printed spellings with the sound and dots. Try Back, Again, Exit, Done and free exploration. Check mute and confirm progress stays unchanged.
+4. Test pitch equivalents versus exact chord spellings. Check that `.12` and `1,2` cannot score as 12. Older listening scores should remain in history when a new note pair gets its own score.
+5. Check for one Apple touch link, all manifest PNGs and one cache version. Stop the local server and reopen practice and the lesson. Check that private rules are untracked and all commit addresses use GitHub no-reply.
+
+---
+
 ## 2026-12-16 · v1.2.0 local build (Codex)
 
 - **Done** · The v1.1 [quick check](reviews/2026-12-15-codex-recheck.md) led to save recovery, isolated test storage and exact number grading. See `js/core` and `tests`.

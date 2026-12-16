@@ -45,7 +45,7 @@ URL #/play/MODE/LEVEL
 
 ### Practice and scoring
 
-- Home recommends the earned level. Unlock all levels opens the path and expands Daily Mix without changing the earned level. Each level has an introduction before the mode links. The Level 4 and 5 Explorer link opens the regular fretboard in this branch.
+- Home recommends the earned level. Unlock all levels opens the path and expands Daily Mix without changing the earned level. Each level has an introduction before the mode links. The Level 4 and 5 lesson links open `#/explore?lesson=shapes`. The router selects Explorer and `js/screens/explore.js` reads the query. The four steps derive their positions, spellings and sounds from `FB.theory`. Exit stops playback and returns to free exploration. The lesson has no score or saved state.
 - Flash Cards use pointer events for horizontal swipes. A front swipe reveals the answer. On the back, left rates Again and right rates Got it. All three ratings remain available as buttons. Ratings change mastery and XP, and stay separate from quiz accuracy.
 - Matching counts each pair once. The first selected tile identifies the pair being tried. Its first miss costs that pair even if retried. `opts.items` updates each record and the session score together. `opts.missedPairs` supplies the actual corrections for results.
 - Keep authored diagrams for feedback unless the task is to identify a highlighted part. The full bass and close-up share one part definition. Questions asking for an open string can hide the printed names on tab and fretboards.
@@ -109,12 +109,12 @@ Sound specs (`js/core/audio.js` `play`): `{kind:'note', midi}`, `{kind:'pos', s,
 ## Offline and updates
 
 - `sw.js` caches every file listed in `FILES`. Network first (with `cache: 'no-cache'`), cache as fallback. On update it deletes only its own old caches (names starting `flashbass-`).
-- **When you add, rename or remove a file:** update `FILES` and bump `CACHE` in `sw.js`, and include new scripts in `index.html` and `tests/index.html`. The Apple touch icon lives at `assets/icon-180.png` next to the SVG icon.
+- **When you add, rename or remove a file:** update `FILES` and bump `CACHE` in `sw.js`, and include new scripts in `index.html` and `tests/index.html`. Use a single Apple link to `assets/icons/apple-touch-icon-180.png`. The manifest uses 192 and 512 px PNGs plus the maskable 512 px PNG and SVG fallback. The local drawing tool in `assets/icons/make-icons.html` is only for regenerating icons.
 - The service worker only runs over http(s), not from `file://`.
 
 ## Testing
 
-- `tests/index.html` + `tests/tests.js`: about 115,000 checks. The count varies with randomized questions. The test page injects an in-memory `FB.testStorage` before loading storage.js so tests never need the learner’s save. Theory math, every card's fields, 300 random runs of every generator at every level, every session builder, the fill-in checker, touch and swipe handling, level introductions, failed saves, a render of every question type and audio tuning.
+- `tests/index.html` + `tests/tests.js`: about 116,000 checks. Use HTTP for all checks. The final result waits for asynchronous image dimensions, pixel checks and app shell verification. The count varies with randomized questions. The test page injects an in-memory `FB.testStorage` before loading storage.js so tests never need the learner’s save. Theory math, every card's fields, 300 random runs of every generator at every level, every session builder, the fill-in checker, touch and swipe handling, level introductions, failed saves, a render of every question type and audio tuning.
 - Agents with a browser tool can read `document.title` (`PASS (...)` / `FAIL (...)`) or `window.TEST_RESULTS`.
 
 ## Adding things
