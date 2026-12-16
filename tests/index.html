@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flash Bass tests</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #14121c; color: #eee; padding: 16px; }
+    h1 { margin: 0 0 8px; }
+    .pass { color: #73d13d; } .fail { color: #ff4d4f; font-weight: 700; }
+    #summary { font-size: 1.3rem; font-weight: 800; margin: 10px 0; }
+    li { margin: 2px 0; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Flash Bass tests</h1>
+  <p>Open this page in a browser (works from file:// or a local server). Title shows PASS or FAIL.</p>
+  <div id="summary">Running...</div>
+  <ul id="out"></ul>
+
+  <!-- Same load order as index.html, minus screens/app (tests don't need the UI shell). -->
+  <script src="../js/core/util.js"></script>
+  <script src="../js/core/theory.js"></script>
+  <script src="../js/core/storage.js"></script>
+  <script src="../js/core/audio.js"></script>
+  <script src="../js/core/svg.js"></script>
+  <script src="../js/core/diagrams.js"></script>
+  <script src="../js/content/levels.js"></script>
+  <script src="../js/content/cards-basics.js"></script>
+  <script src="../js/content/cards-theory.js"></script>
+  <script src="../js/content/cards-history.js"></script>
+  <script src="../js/quiz/generators.js"></script>
+  <script src="../js/quiz/builder.js"></script>
+  <script src="../js/quiz/engine.js"></script>
+  <script src="../js/modes/common.js"></script>
+  <script src="../js/modes/multiple-choice.js"></script>
+  <script src="../js/modes/ear-training.js"></script>
+  <script src="../js/modes/fill-blank.js"></script>
+  <script src="../js/modes/fretboard-tap.js"></script>
+  <script src="../js/modes/flashcards.js"></script>
+  <script src="../js/modes/matching.js"></script>
+  <script src="tests.js"></script>
+</body>
+</html>
