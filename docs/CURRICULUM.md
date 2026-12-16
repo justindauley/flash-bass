@@ -1,55 +1,56 @@
 # Curriculum
 
-Five levels for a right-handed beginner with no experience. Each level unlocks after passing the previous Level Test (80%+). Level settings live in `js/content/levels.js`; card counts are as of v1.0.0.
+Start with a right-handed, four-string bass in standard tuning. A score of at least 80% on the Level Test opens the next level. Settings also has an **Unlock all levels** switch. See `js/content/levels.js` for the practice modes and tests at each level.
 
-| Level | Name | Goal | Fret range | Cards |
-|---|---|---|---|---|
-| 1 | First Contact | Know the instrument and how to hold and play it | open strings | 32 |
-| 2 | Finding Notes | Name and find any note on frets 0-5; read tab | 0-5 | 16 + generated |
-| 3 | Groove Basics | Rhythm, note lengths, notes to fret 12, octaves | 0-12 | 32 + generated |
-| 4 | Shapes & Scales | Intervals, major scale, minor pentatonic, root-fifth | 0-12 | 21 + generated |
-| 5 | Chords & Legends | Chord tones, arpeggios, I-IV-V, 12-bar blues, legends | 0-12 | 22 + generated |
+| Level | Name | Goal | Fretboard Tap |
+|---|---|---|---|
+| 1 | First Contact | Find the parts and play an open string | Open strings |
+| 2 | Finding Notes | Read tab and find a note | Open to fret 5 |
+| 3 | Groove Basics | Count a bar of music and find an octave | Frets 1 to 12 |
+| 4 | Shapes & Scales | Build intervals and scales from a root | Open to fret 12 |
+| 5 | Chords & Legends | Pick out chord tones and follow a progression | Open to fret 12 |
 
-Levels 2-5 lean on generated questions (notes, intervals, scales, chords, ear drills), so they have far more practice than the card count suggests.
+Each level starts with a short explanation. The 140 cards split across the levels as 35, 18, 35, 26 and 26. Flash Cards introduce terms and pictures. Generated questions let the player use the same idea on different strings, in different keys or with different sounds.
 
-## Level 1: First Contact
-- Parts of the bass (15 parts, picture quiz with a highlighted part)
-- Standard tuning E A D G, thickest to thinnest; open strings
-- Finger numbers: fretting 1-4, plucking p i m a
-- Posture, pressing just behind the fret, alternate plucking, thumb anchor
-- Ear: which open string; which of two strings is higher
+## Level 1 · First Contact
 
-## Level 2: Finding Notes
-- Musical alphabet, sharps, flats, naturals; B-C and E-F have no note between
-- Half step = 1 fret, whole step = 2 frets
-- Notes on frets 0-5 on every string (multiple choice, typing, tapping)
-- Reading tab (top line = G string, 0 = open)
-- One finger per fret, thumb behind the neck, rest stroke
-- History: upright bass, Leo Fender and the 1951 Precision Bass
-- Ear: higher or lower, same or different
+- Identify 15 highlighted parts of the bass. Find the nut, the bar where the strings meet the headstock.
+- Name the open strings E A D G, thickest to thinnest. Tap the letter or short line to the left of the nut. On a bass, pluck without pressing a fret.
+- Separate pitch from loudness. On one string, moving toward the body raises the fret number and the pitch.
+- Learn posture, finger numbers 1 to 4, plucking letters p i m a, thumb support, pressing just behind a fret and alternating plucking fingers.
+- Listen for the name of an open string or the higher of two open strings.
 
-## Level 3: Groove Basics
-- Beat, tempo/BPM, metronome, measures, 4/4 time, downbeat, groove, pocket
-- Note and rest lengths: whole to sixteenth, dotted half, counting eighths
-- Notes up to fret 12, octave shape (up 2 strings, up 2 frets), chromatic scale, enharmonics
-- Muting, palm muting, pick; action, 5-string bass
-- Ear: octave or not
+## Level 2 · Finding Notes
 
-## Level 4: Shapes & Scales
-- Intervals and their fretboard shapes: whole step, minor/major 3rd, 4th, 5th, octave
-- Major scale pattern W W H W W W H, scale degrees in 8 keys; minor pentatonic
-- Root-fifth pattern; key
-- Hammer-on, pull-off, slide; fretless, scale length, drop D, truss rod, intonation
-- History: Jamerson, Carol Kaye, McCartney, Flea, low E frequency
-- Ear: interval recognition (m3, M3, P4, P5, octave)
+- Follow the musical alphabet and read sharps, flats and naturals. B to C and E to F are each one fret, a half step. A whole step is two frets.
+- Find notes from open strings to fret 5. Try one finger per fret where the hand sits comfortably, light thumb support and the rest stroke.
+- Read tab from left to right. The top line is G, the bottom line E and 0 means open. Find the string and fret for a requested note in a three-note sequence.
+- Meet the upright bass, Leo Fender and the 1951 Precision Bass.
+- Compare two sounds by ear. Is the second higher or lower? Are they the same pitch?
 
-## Level 5: Chords & Legends
-- Chords, triads, arpeggios; what makes minor; 7th chords
-- Chord tones (3rd, 5th, 7th) of major, minor, dominant 7, minor 7 chords
-- I-IV-V in 8 keys, 12-bar blues form, walking bass, bass clef
-- Ghost notes, slap, pop, vibrato, harmonics
-- History: Larry Graham, Jaco, Bootsy, Geddy Lee, Cliff Burton, Tina Weymouth, Entwistle, Wooten, Esperanza Spalding
-- Ear: major or minor arpeggio, intervals
+## Level 3 · Groove Basics
+
+- Count beats and offbeats in 4/4. Learn tempo, beats per minute, the metronome, downbeat, groove and pocket.
+- Read whole through sixteenth notes, rests, dotted halves and ties. Count how many equal notes fill a bar, then work out how many finish a partial bar.
+- Read R as the root or starting note. Learn the chromatic scale and different names for the same pitch. On the E or A string, move two strings toward G and two frets toward the body to find the higher octave.
+- Explore muting, palm muting, picks, action, five-string basses and the early electric bass.
+- Use frets 1 to 12 in Tap. Other note questions can still use open strings. Listen for a change in pitch or a jump of an octave.
+
+## Level 4 · Shapes & Scales
+
+- Count from the root as 1. In the major scale pattern W W H W W W H, W means a whole step and H a half step. Practice scale degrees in eight major keys.
+- Lower the third or seventh of the major scale one fret to make ♭3 or ♭7. Compare minor and major thirds. Build the minor pentatonic scale using 1, ♭3, 4, 5 and ♭7.
+- Recognize a whole step, thirds, fourths, fifths and octaves on the neck. Name the pitch a third, fourth or fifth above a note. Practice a root-fifth pattern.
+- Learn hammer-ons, pull-offs and slides. Explore fretless basses, scale length, drop D, the truss rod and intonation. Meet Jamerson, Carol Kaye, McCartney and Flea. Learn how low an open E sounds.
+- Hear the difference between a minor third, major third, perfect fourth, perfect fifth and octave.
+
+## Level 5 · Chords & Legends
+
+- Build major and minor triads. Play their notes one at a time as an arpeggio. Listen for major versus minor and revisit the intervals from Level 4.
+- Read seventh chord symbols and spell the missing seventh. Major 7 (maj7) uses 1 3 5 7, dominant 7 (7) uses 1 3 5 ♭7 and minor 7 (m7) uses 1 ♭3 5 ♭7.
+- Follow I-IV-V in eight keys and the 12-bar blues. Learn the terms walking bass and bass clef.
+- Compare several light touches for a muted ghost note with one light touch over the 12th fret wire for a harmonic. Explore slap, pop and vibrato.
+- Meet Larry Graham, Jaco, Bootsy, Geddy Lee, Cliff Burton, Tina Weymouth, Entwistle, Wooten and Esperanza Spalding.
 
 ## Not covered yet (see ROADMAP.md)
 Reading bass clef notation, rhythm playing games, playing along with drums, mic listening, slap patterns, modes, walking-line building, song form.

@@ -1,74 +1,86 @@
-# Content guide: adding and fixing questions
+# Adding and fixing questions
 
-Most content lives in three files:
+Most content lives in three files.
 
 - `js/content/cards-basics.js` parts of the bass, basics, technique
 - `js/content/cards-theory.js` theory, rhythm, gear
 - `js/content/cards-history.js` history and famous bassists
 
-Every card automatically becomes a flash card, a multiple-choice question, a matching tile (term cards), a glossary entry and, if it has `fill`, a fill-in-the-blank question. You write it once.
+Each card feeds Flash Cards, Multiple Choice and the glossary. Only `term` cards become authored matching pairs. The generator also pairs a fret position with its note. Add `fill` for a fill-in-the-blank question. Keep an existing card's ID when correcting it so the learner keeps their progress.
 
 ## Card fields
 
 ```js
-{ id: 'th-fifth',            // unique, kebab-case, deck prefix: part- basic- tech- th- rh- gear- hist-
+{ id: 'th-fifth',            // existing example, use a new ID for a new card
   level: 4,                  // 1-5, see CURRICULUM.md
   deck: 'theory',            // parts | basics | technique | theory | rhythm | gear | history
   kind: 'term',              // 'term' = word + meaning, 'qa' = question + answer
   front: 'Perfect 5th',      // term: the word. qa: the question.
-  short: '7 half steps: up 1 string, up 2 frets',  // the meaning/answer, 50 characters max
+  short: T.SCALES.major.semis[4] + ' half steps',    // 50 characters max
   back: 'Full explanation shown after answering and on the flash card back.',
   wrong: ['...', '...', '...'],                      // qa only, optional: 3+ wrong answers
-  fill: { text: 'A perfect 5th is ___ half steps.', answers: ['7', 'seven'] },  // optional
+  fill: { text: 'A ___ 5th spans ' + T.SCALES.major.semis[4] + ' half steps.', answers: ['perfect'] },
   visual: { type: 'fretboard', lo: 0, hi: 7, dots: [{ s: 0, f: 3, label: 'R', cls: 'root' }, { s: 1, f: 5, label: '5' }] },  // optional
-  sound: { kind: 'seq', midis: [31, 38], gap: 0.7 },  // optional, played on the answer side
-  tip: 'Memory hook, shown in yellow.'                 // optional
+  sound: { kind: 'seq', midis: [T.midiAt(0, 3), T.midiAt(1, 5)], gap: 0.7 },
+  tip: 'Memory hook for the answer side.'           // optional
 }
 ```
 
-## Writing rules
+Here `T` is `FB.theory`. Start a new ID with its deck prefix (`part-`, `basic-`, `tech-`, `th-`, `rh-`, `gear-` or `hist-`). The `wrong`, `fill`, `visual`, `sound` and `tip` fields are optional. For a `qa` card with custom choices, supply at least three wrong answers.
 
-1. **Be correct.** If you are not sure a fact is right, leave it out. History facts must be widely documented; avoid "the first ever" claims and exact dates unless well established.
-2. **`short` is 50 characters or less.** It's used as a button label and a matching tile. Tests fail if it's longer.
-3. **Wrong answers (`wrong`) must be clearly wrong but believable**, in the same style and length as `short`. Never include an answer that is also true.
-4. **Plain words.** The player is a beginner. Explain jargon inside `back`.
-5. **No lyrics, no copied lesson text, no brand logos.** Brand and model names as facts are fine (Fender Precision Bass).
-6. **Theory answers come from code.** Don't write cards like "What is the 3rd fret on the E string?". Those are generated (see below). Cards teach words and ideas.
-7. **Right-handed orientation** for any fretboard or hand description.
-8. **Fill blanks need one fair answer.** Word the sentence so only the listed answers fit, and list every honest alternative (symbols too: `♯`, `#`, `1/2`). Say "first double dot", "on a bass with just volume and tone knobs" and so on when basses differ. Add "in 4/4" to any beat count.
-9. **Don't print the answer in the picture.** Labels and captions that give the answer away belong in feedback (`revealVisual`), not in the question's `visual`.
-10. **Teach before testing.** If a question uses a symbol or term (♭3, R, seventh chords), a card at the same or an earlier level must explain it.
-11. Run `tests/index.html` after editing. It checks ids, fields, lengths and that every visual renders.
+## Writing for a first-time player
+
+1. Explain each new symbol in plain words at or before the first level that uses it. For example, introduce R as the root before asking about an interval from R. Use right-handed views.
+2. Explain jargon in the answer. Link a reliable source for every new history or gear fact in the card's comment or a project document. Leave out uncertain claims, especially claims about who was first.
+3. Write original examples and draw diagrams in code. Skip lyrics, copied lesson text and logos. Brand and model names are fine as facts.
+4. Teach concepts on cards. Compute fret positions, pitches, spellings and beat counts with `js/core/theory.js`. Put variable questions in generators.
+5. Keep `short` within 50 characters. Make each wrong choice plausible and clearly false. Check both directions of a term question. A broad definition can accidentally fit a narrower term, as with chord and triad.
+
+## Fair answers and scoring
+
+- **Fill in the Blank** needs a precise prompt and every valid alternative, including symbols such as `♯`, `#` and `1/2`. Specify 4/4 for beat counts. List whole numbers and their words explicitly. Numeric punctuation matters. Say which instrument or controls the question assumes if the answer varies by bass.
+- **Pitch or spelling** depends on the question. For `answerType: 'note'` a pitch can have two names, such as A♯ and B♭. Set `spelling: true` for a scale or chord that requires a specific letter. Never offer two names of one pitch as competing note choices.
+- **Matching** scores each pair once. A miss belongs to the first tile selected, even if the learner started with a meaning. Repeated misses on that pair cost nothing extra. Keep the fronts and meanings distinct.
+- **Pictures** on authored multiple-choice and fill cards appear in feedback. Flash cards show diagrams on the back, with the unlabelled part highlight also shown on the front of parts cards. Generated questions can use `visual` for clues and `revealVisual` for labelled answers.
+- **Ear Training** saves the drill and the ordered pitches together. The question helper appends `sound.midis` to the base ID. Single open strings keep their individual IDs. Leave previous history intact when adding a drill.
 
 ## Visual specs
 
 | `type` | Fields | Shows |
 |---|---|---|
-| `bass` | `part`, `showLabel` | Whole bass with one part ringed. Parts: headstock, tuners, nut, neck, fretboard, frets, inlays, body, pickguard, pickups, bridge, strings, knobs, jack, strapButtons |
-| `fretboard` | `lo`, `hi`, `dots: [{s, f, label, cls}]`, `highlightString` | Fretboard. `cls`: root (orange), good (green), bad (red), hint (teal), finger (yellow) |
-| `fret-hand` | `lo`, `hi`, `fingers: [{s, f, n}]`, `thumb` | Fretboard with a stylized fretting hand and finger numbers 1-4 |
+| `bass` | `part`, `showLabel` | Whole bass and close-up with one part ringed. Parts: headstock, tuners, nut, neck, fretboard, frets, inlays, body, pickguard, pickups, bridge, strings, knobs, jack, strapButtons |
+| `fretboard` | `lo`, `hi`, `dots: [{s, f, label, cls}]`, `highlightString`, `stringLabels` | Fretboard. Set `stringLabels: false` when naming an open string. Dot styles include root, good, bad, hint and finger. |
+| `fret-hand` | `lo`, `hi`, `fingers: [{s, f, n}]`, `thumb`, optional `contact` | Fingers press just behind the wire by default. Use `mute` for several fingers resting on one string or `harmonic` for a light touch over wire 12. |
 | `pluck` | `style`: alternate, rest, anchor, slap, pop, mute | Plucking-hand technique diagram |
 | `hands` | none | Finger names: fretting 1-4 + T, plucking p i m a |
-| `tab` | `notes: [{s, f}]` | Bass tab snippet |
+| `tab` | `notes: [{s, f}]`, `stringLabels` | Bass tab in playing order. Hide string names with `stringLabels: false` when testing which line to read. |
 | `rhythm` | `value`: whole, half, dotted-half, quarter, eighth, sixteenth, eighth-pair, whole-rest, half-rest, quarter-rest | Note or rest symbol |
 | `timesig` | `top`, `bottom` | Time signature |
 
-String index `s`: 0 = E, 1 = A, 2 = D, 3 = G. MIDI: open E = 28, A = 33, D = 38, G = 43; add the fret number.
+String index `s` goes from 0 (E) through 1 (A) and 2 (D) to 3 (G). Use `T.midiAt(s, f)` for the pitch. Fret 0 means open.
 
 ## Generated questions
 
-`js/quiz/generators.js` makes questions from theory, so they're always right:
+`js/quiz/generators.js` builds these questions from the level settings and theory helpers.
 
 | Name | Example |
 |---|---|
 | partSpot | "What part is highlighted?" (uses `parts` cards) |
 | openStringName, stringOrder, openStringFill, tapOpenString | Open strings E A D G |
 | noteAtFret, noteFill, tabRead, tapNoteOnString, tapAnyNote | Notes on the fretboard, within the level's fret range |
+| tabPosition | Locate one note in a three-note tab by string and fret |
 | stepSize, nextNote, alphabetFill | Half/whole steps, musical alphabet |
-| octaveShape, tapOctave | Octave shape (up 2 strings, up 2 frets) |
+| rhythmCount, rhythmFill | Count equal notes in a 4/4 bar or finish a partially filled bar |
+| octaveShape, tapOctave | Octave from E or A, two strings toward G and two frets toward the body |
 | intervalShape, tapFifth, tapFourth, tapChordTone | Interval shapes |
+| intervalFill | Name the pitch a third, fourth or fifth above the starting note |
 | scaleDegree, scaleMissing, scaleFill | Major scale, minor pentatonic |
 | chordTone, chordFromNotes, chordFill, progressionChord | Triads, 7th chords, I-IV-V |
+| seventhFill | Spell the last note of a major, dominant or minor seventh chord |
 | earOpenString, earHighLowString, earHigherLower, earSameDifferent, earOctave, earInterval, earMajorMinor | Ear training |
 
-To add one: write a function `name: function (L) { return {...question} }` in `G`, add `'name'` to a level's `gen.mc` / `gen.fill` / `gen.tap` / `gen.ear` in `levels.js`, run the tests. The tests run it 300 times and check the answer is always among the choices.
+## Adding a generator
+
+1. Add a function to `G` that takes the level `L` and returns a question through `q(...)`. For Level 3 Tap, use `tapView(L)` for both the board and its valid targets. Only frets 1 to 12 are in play.
+2. Register the function name under `gen.mc`, `gen.fill`, `gen.tap` or `gen.ear` in `js/content/levels.js`.
+3. Add a focused test for a likely mistake, such as choosing the right pitch with the wrong letter. Run `tests/index.html` in a browser before each commit. It checks card fields and diagrams and samples each registered generator 300 times per level. Check examples by hand too, since a listed answer can still be wrong.

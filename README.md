@@ -1,34 +1,24 @@
 # Flash Bass
 
-A phone-friendly web app that teaches a beginner the 4-string electric bass: parts of the bass, string names, notes on the fretboard, tab, rhythm, intervals, scales, chords, technique and bass history.
+A phone-friendly way to learn right-handed four-string electric bass from scratch. This is a personal learning tool. See `docs/DECISIONS.md`.
 
-**Status:** v1.0.0 built 2026-12-15. Personal learning tool (owner's decision, see `docs/DECISIONS.md`). Not an income project.
+**Version 1.2.0** is on the local `codex/v1.2` branch for review. [The live app](https://justindauley.github.io/flash-bass/) runs from `main`. Only the owner decides when to merge and publish.
 
 ## Run it
 
-**Live site (phone or any browser):** https://justindauley.github.io/flash-bass/
-On your phone, open it and choose "Add to Home Screen" (Safari: Share button; Chrome: menu) to get an app icon.
-
-**Publish an update:** commit, then `git push`. GitHub Pages rebuilds in about a minute. If you added, renamed or removed a file, update `FILES` and bump `CACHE` in `sw.js` first, or phones may keep the old version.
-
-**On this PC:**
-
-1. Double-click `start-flash-bass.bat`. It opens http://localhost:8765/ in your browser. Close the black window to stop.
-2. Or open `index.html` directly in Chrome or Edge. Everything except offline mode should work this way (not yet checked, see `docs/HANDOFF.md`).
-3. Run the tests: with the app running, open http://localhost:8765/tests/index.html. The page title says PASS or FAIL.
-
-Nothing to install. No accounts. No internet needed. Progress saves in the browser on that device.
+1. On Windows, double-click `start-flash-bass.bat` to open http://localhost:8765/. Close the server window to stop it. You can also open `index.html` directly in Chrome, which skips the offline cache.
+2. Choose **Start playing** and read the short lesson. Try Flash Cards first. Tap or swipe to reveal an answer. On the back, swipe left for Again or right for Got it. Buttons also work.
+3. To try every level, turn on **Unlock all levels** in Settings. Switching it off returns to your earned level.
+4. On your phone, open the live site and use **Add to Home Screen**. A browser saves progress on that device for that site. Local files, localhost and the live site can each have separate saves.
+5. To run checks, open http://localhost:8765/tests/index.html while the server is running, or open `tests/index.html` directly in Chrome. Tests use temporary memory for saves.
 
 ## What's in it
 
-- **5 levels:** First Contact, Finding Notes, Groove Basics, Shapes & Scales, Chords & Legends (`docs/CURRICULUM.md`).
-- **6 practice modes per level:** Flash Cards (3D flip), Multiple Choice, Matching, Fill in the Blank, Fretboard Tap, Ear Training.
-- **Level Test** per level: score 80%+ to unlock the next level and earn up to 3 stars.
-- **Daily Mix:** mixed questions from every unlocked level, weakest items first.
-- **Fretboard Explorer:** tap to hear any note; light up any note, scale or chord on frets 0-12.
-- **Glossary:** every card, searchable, with diagrams and sounds.
-- **Game layer:** XP, 6 ranks, combo streaks, daily streak, stars, confetti.
-- **Sights and sounds made in code:** bass notes are synthesized in the browser; the bass, fretboard, tab, rhythm symbols and hand-position diagrams are drawn in SVG. No image or audio files.
+- **Five levels** include 140 cards and 38 question generators. See [Curriculum](docs/CURRICULUM.md).
+- **Six modes** include Flash Cards, Multiple Choice, Matching, Fill in the Blank, Fretboard Tap and Ear Training. Each level also has a test. Score at least 80% to pass.
+- **Daily Mix** draws on unlocked levels. Earn XP, ranks, streaks and test stars.
+- **Explore** lets you hear notes and highlight a scale or chord on the neck. The glossary has every card.
+- **Original sound and artwork** use synthesized notes and drawings made in code. The Apple home screen icon is a local 180 × 180 PNG.
 
 ## Folder map
 
@@ -38,7 +28,7 @@ start-flash-bass.bat  one-click local server (Python 3)
 sw.js                 offline cache (bump CACHE when files change)
 manifest.webmanifest  "Add to Home Screen" info
 css/styles.css        all styling
-js/core/              util, theory (music math), storage, audio, svg, diagrams
+js/core/              util, theory (music math), storage, audio, svg, diagrams, interface art
 js/content/           levels + authored cards (the curriculum text)
 js/quiz/              generators (computed questions), builder (sessions), engine (scoring, results)
 js/modes/             one file per question type

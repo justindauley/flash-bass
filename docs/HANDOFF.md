@@ -4,6 +4,28 @@ Newest first. Format from AGENTS.md section 8. Keep each entry under 15 lines.
 
 ---
 
+## 2026-12-16 · v1.2.0 local build (Codex)
+
+- **Done** · The v1.1 [quick check](reviews/2026-12-15-codex-recheck.md) led to save recovery, isolated test storage and exact number grading. See `js/core` and `tests`.
+- **Done** · `js/content`, `js/quiz` and `js/modes` now cover 140 cards, 38 generators, fairer pictures, first-try matching, swipe ratings and separate listening examples.
+- **Done** · `js/screens`, `css/styles.css`, `js/core/art.js`, `js/core/diagrams.js`, `index.html` and `sw.js` add phone layouts, level introductions, larger instrument views and a 180 px Apple icon.
+- **Checked** · [Certain] Local Chrome before the docs commit on code from `ff8a02c` showed `PASS: all 115058 checks passed`. All 12 scripted sessions at 375 × 667 finished. All 14 intended taps landed. After reload the test profile still showed 1,920 XP and 96 correct answers out of 100.
+- **Checked** · [Certain] All 33 local cache entries loaded. Chrome reopened practice with the local server stopped. The Apple PNG decoded at 180 × 180.
+- **Money impact** · None. Personal learning tool.
+- **Needs your decision** · I recommend keeping `codex/v1.2` local until another AI reviews it. Nothing was pushed or merged.
+- **Later** · Check real phone sound, installation and live offline use. Earlier group scores stay as history. The optional icon set and guided Explorer lesson are separate assignments.
+- **Next** · Give the reviewer the checklist below. Start with save recovery.
+
+### Reviewer checklist for v1.2
+
+1. In a fresh browser profile open `tests/index.html`. Check `js/core/storage.js` first. Simulate a failed save at 100 XP, add 10 in the blocked tab and 50 in another tab, then retry. Expect 160 XP. A blocked backup must leave the original intact. The tests should only touch their in-memory store.
+2. Use Unlock all levels. At 375 px try all six modes at Levels 1 and 4. Check for picture giveaways, the enlarged part, opening and rating cards by swipe, and one bad match in 15 pairs. Both the session and Settings should count 14 right. Repeated errors on that same pair should cost only one miss.
+3. Try the letter and line for an open string. Slide the Level 3 board, then tap a fretted note. Check rapid Listen, reference and missed-sound replay, and that leaving the screen stops sound. Earlier ear records should survive alongside separate records for new sequences.
+4. Read the introductions before attempting tab, rhythm, R, ♭3, ♭7 and seventh chords. Check the three different C seventh chords against the notes and sound. Test a pitch equivalent versus an explicitly spelled answer. Verify that `.12` and `1,2` cannot score as 12.
+5. Inspect `sw.js`, the Apple icon, Git no-reply identity and exclusion of private instructions. If later integrating the optional assignments, keep one Apple touch link, one cache version, both sets of tests and the Level 4/5 link `#/explore?lesson=shapes`. It opens regular Explorer until the guided lesson is integrated. Run tests again on any combined build.
+
+---
+
 ## 2026-12-15: v1.1.0, review fixes and silent-notes fix (Claude)
 
 - **Done:** All 16 "Fix now" items from `docs/reviews/2026-12-15-codex.md`, plus the owner's "no sound when I press play" report. Item-by-item list: `docs/reviews/2026-12-15-claude-fixes.md`. Main files: `storage.js` (no lost progress across tabs, failed-save warning, id migration), `audio.js` + `app.js` (audio starts on a real tap, iPhone silent switch, blocked-sound warning), `engine.js` (no double scoring), `fill-blank.js` + `theory.js` + `util.js` (stricter answer checks), card wording, `sw.js`.
