@@ -41,29 +41,30 @@
     };
   }
 
-  var saveFailing = false; // true while the browser refuses to save (storage full or blocked)
+  // The browser tests inject an in-memory store before this script loads.
+  function storage() { return FB.testStorage || window.localStorage; }
+  var pending = []; // unsaved operations, never a stale snapshot from another tab
+  var state = defaults();
 
-  /**
-   * Read the saved progress. Returns null when there is no save or storage can't be read.
-   * A save that can't be parsed is copied to "flashbass.v1.broken-<time>" before anything
-   * can overwrite it, so it can be recovered by hand.
-   */
-  function readSaved() {
-    var raw = null;
-    try { raw = window.localStorage.getItem(KEY); } catch (e) { return null; }
-    if (!raw) return null;
+  // A missing save is safe to initialize. An unreadable or unprotected one is not.
+  function readSaved(forWrite) {
+    var raw;
+    try { raw = storage().getItem(KEY); } catch (e) { return null; }
+    if (raw === null) return defaults();
     try {
       var saved = JSON.parse(raw);
       var base = defaults();
-      // Shallow-merge so new settings/fields added in later versions get defaults.
       for (var k in base) if (!(k in saved)) saved[k] = base[k];
       for (var s in base.settings) if (!(s in saved.settings)) saved.settings[s] = base.settings[s];
       migrate(saved);
       return saved;
     } catch (e) {
-      console.warn('Flash Bass: saved progress is damaged; keeping a copy and starting fresh.', e);
-      try { window.localStorage.setItem(KEY + '.broken-' + Date.now(), raw); } catch (e2) { /* nothing more we can do */ }
-      return null;
+      if (!forWrite) return null;
+      try {
+        storage().setItem(KEY + '.broken-' + Date.now(), raw);
+      } catch (backupError) { return null; }
+      if (FB.toast) FB.toast('The unreadable save was backed up on this device.', 'warn');
+      return defaults();
     }
   }
 
@@ -87,39 +88,31 @@
     });
   }
 
-  function load() { return readSaved() || defaults(); }
-
-  var state = load();
-
-  /** Pick up changes saved by another tab. Skipped while saving fails (this tab holds newer data). */
-  function refresh() {
-    if (saveFailing) return;
-    var s = readSaved();
-    if (s) state = s;
+  // Reapply only this tab's unsaved changes on top of the newest readable save.
+  // Operations must be repeatable, with dates captured at the time of the action.
+  function refresh(forWrite) {
+    var latest = readSaved(forWrite);
+    if (!latest) return false;
+    state = latest;
+    pending.forEach(function (apply) { apply(); });
+    return true;
   }
+  refresh();
 
-  function save() {
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(state));
-      if (saveFailing && FB.toast) FB.toast('Progress is saving again.');
-      saveFailing = false;
-      return true;
-    } catch (e) {
-      console.warn('Flash Bass: could not save progress.', e);
-      if (!saveFailing && FB.toast) FB.toast('Progress could not be saved on this device (storage is full or blocked). Keep this tab open; it will keep trying.', 'warn');
-      saveFailing = true;
-      return false;
-    }
-  }
-
-  /**
-   * Every change goes through here: re-read the newest save first (another tab may have
-   * changed it), apply the change, save. This stops an old tab from wiping newer progress.
-   */
   function mutate(fn) {
-    refresh();
-    var result = fn();
-    save();
+    var canWrite = refresh(true);
+    var result = fn(), recovering = pending.length > 0;
+    if (canWrite) {
+      try { storage().setItem(KEY, JSON.stringify(state)); }
+      catch (e) { canWrite = false; }
+    }
+    if (canWrite) {
+      pending.length = 0;
+      if (recovering && FB.toast) FB.toast('Progress is saving again.');
+    } else {
+      pending.push(fn);
+      if (!recovering && FB.toast) FB.toast('Progress could not be saved. Keep this tab open. We’ll retry on your next action.', 'warn');
+    }
     return result;
   }
 
@@ -144,17 +137,17 @@
   FB.store = {
     RANKS: RANKS,
     get: function () { refresh(); return state; },
-    save: save,
     settings: function () { return state.settings; },
 
     setSetting: function (k, v) { mutate(function () { state.settings[k] = v; }); },
 
     /** Record a quiz answer for an item id. Returns the item record. */
     recordAnswer: function (id, correct, lvl) {
+      var now = Date.now();
       return mutate(function () {
         var it = item(id, lvl);
         it.seen++;
-        it.last = Date.now();
+        it.last = Math.max(it.last, now);
         if (correct) { it.right++; it.box = Math.min(5, it.box + 1); }
         else it.box = 0;
         state.stats.answered++;
@@ -165,10 +158,11 @@
 
     /** Flash card self-rating: 'again' | 'good' | 'easy'. */
     rate: function (id, rating, lvl) {
+      var now = Date.now();
       return mutate(function () {
         var it = item(id, lvl);
         it.seen++;
-        it.last = Date.now();
+        it.last = Math.max(it.last, now);
         if (rating === 'again') it.box = 0;
         else if (rating === 'good') it.box = Math.min(5, it.box + 1);
         else it.box = Math.min(5, it.box + 2);
@@ -193,8 +187,8 @@
 
     /** Call once when a session ends. Keeps the "days in a row" streak. */
     touchStreak: function () {
+      var t = U.today();
       return mutate(function () {
-        var t = U.today();
         var st = state.streak;
         if (st.lastDay === t) return st.count;
         if (st.lastDay && U.daysBetween(st.lastDay, t) === 1) st.count++;
@@ -242,10 +236,10 @@
     },
 
     /** Explicit reset (Settings button only). */
-    reset: function () { state = defaults(); save(); },
+    reset: function () { mutate(function () { state = defaults(); }); },
 
     /** For tests: true while saves are failing. */
-    _saveFailing: function () { return saveFailing; },
+    _saveFailing: function () { return pending.length > 0; },
     /** For tests: re-read storage now. */
     _refresh: refresh,
     _migrate: migrate

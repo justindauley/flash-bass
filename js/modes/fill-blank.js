@@ -37,6 +37,10 @@
     if (q.answerType === 'letter') {
       return U.norm(input).toUpperCase() === String(q.accept[0]).toUpperCase() ? 'exact' : false;
     }
+    // Compare numbers and fractions before word cleanup can strip signs or punctuation.
+    if (/[0-9½]/.test(input)) {
+      return q.accept.some(function (a) { return String(a) === String(input).trim(); }) ? 'exact' : false;
+    }
     var v = U.norm(input), i;
     // All exact matches first, so a listed answer ("pickup") is never called a typo of another ("pickups").
     for (i = 0; i < q.accept.length; i++) if (v === U.norm(q.accept[i])) return 'exact';
@@ -101,7 +105,7 @@
         var shown = q;
         if (res === 'typo') shown = Object.assign({}, q, { explain: 'Watch the spelling: ' + q.accept[0] + '. ' + (q.explain || '') });
         if (res === 'enharmonic') shown = Object.assign({}, q, { explain: 'Same sound, different name. Here it must be spelled ' +
-          T.pretty(q.accept[0]) + ', because a scale or chord uses each letter in order. ' + (q.explain || '') });
+          T.pretty(q.accept[0]) + '. ' + (/^Spell /.test(q.prompt) ? 'Build this chord by skipping a letter between notes. ' : 'Use each letter once in a seven-note scale. ') + (q.explain || '') });
         C.bindKeys({ Enter: function () { var n = document.querySelector('.feedback .btn.primary'); if (n) n.click(); } });
         api.answer(ok, { chosen: v, q: shown });
       }

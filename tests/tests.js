@@ -254,15 +254,15 @@
   });
 
   section('storage: tabs and ids never lose progress', function () {
-    var KEY = 'flashbass.v1', backup = localStorage.getItem(KEY);
+    var KEY = 'flashbass.v1', backup = FB.testStorage.getItem(KEY);
     try {
       // An "old tab" must not overwrite progress another tab saved.
       FB.store.reset();
-      var other = JSON.parse(localStorage.getItem(KEY));
+      var other = JSON.parse(FB.testStorage.getItem(KEY));
       other.xp = 1779; other.stats.answered = 100;
-      localStorage.setItem(KEY, JSON.stringify(other)); // simulates another tab saving
+      FB.testStorage.setItem(KEY, JSON.stringify(other)); // simulates another tab saving
       FB.store.setSetting('sound', false);               // this tab changes something
-      var after = JSON.parse(localStorage.getItem(KEY));
+      var after = JSON.parse(FB.testStorage.getItem(KEY));
       eq(after.xp, 1779, 'XP from the other tab kept');
       eq(after.stats.answered, 100, 'answers from the other tab kept');
       eq(after.settings.sound, false, 'this tab\'s change saved too');
@@ -276,13 +276,13 @@
       FB.store.recordAnswer('part-neck', true, 1);
       eq(FB.store.box('part-neck'), 1, 'fill answers count toward the card id');
     } finally {
-      if (backup === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, backup);
+      if (backup === null) FB.testStorage.removeItem(KEY); else FB.testStorage.setItem(KEY, backup);
       FB.store._refresh();
     }
   });
 
   section('engine: a finished session cannot be scored again', function () {
-    var KEY = 'flashbass.v1', backup = localStorage.getItem(KEY);
+    var KEY = 'flashbass.v1', backup = FB.testStorage.getItem(KEY);
     try {
       var root = document.createElement('div');
       document.body.appendChild(root);
@@ -302,7 +302,61 @@
       eq(FB.store.get().xp, xp1, 'pressing 2 on the results screen adds nothing');
       root.remove();
     } finally {
-      if (backup === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, backup);
+      if (backup === null) FB.testStorage.removeItem(KEY); else FB.testStorage.setItem(KEY, backup);
+      FB.store._refresh();
+    }
+  });
+
+  section('v1.2: numeric answers preserve punctuation', function () {
+    var q = { answerType: 'text', accept: ['12', 'twelve'] };
+    ['.12', '1,2', '1.2', '-12', '−12', '12.5'].forEach(function (v) {
+      eq(FB.modes.fill.check(q, v), false, 'reject ' + v);
+    });
+    FB.content.cards.filter(function (c) { return c.fill; }).forEach(function (c) {
+      c.fill.answers.forEach(function (answer) {
+        eq(FB.modes.fill.check(FB.gen.fillFromCard(c), answer), 'exact', 'accept listed answer ' + c.id);
+      });
+    });
+  });
+
+  section('v1.2: retry a failed write over newer progress and protect damaged saves', function () {
+    var db = FB.testStorage, key = 'flashbass.v1', original = db.getItem(key);
+    var put = db.setItem, toast = FB.toast, notices = [], backedUp = false;
+    try {
+      FB.toast = function (msg) { notices.push(msg); };
+      FB.store.reset();
+      FB.store.addXP(100);
+      db.setItem = function () { throw new Error('blocked'); };
+      FB.store.addXP(10);
+      ok(FB.store._saveFailing(), 'failure visible');
+      var newer = JSON.parse(db.getItem(key));
+      newer.xp = 150;
+      newer.stars['2'] = 3;
+      put(key, JSON.stringify(newer));
+      eq(FB.store.get().xp, 160, 'pending XP layered on other tab');
+      db.setItem = put;
+      FB.store.setSetting('volume', 0.6);
+      eq(JSON.parse(db.getItem(key)).xp, 160, 'both tabs saved once');
+      eq(FB.store.stars(2), 3, 'other tab stars kept');
+      eq(notices.length, 2, 'failure and recovery notices');
+      put(key, 'broken');
+      db.setItem = function (k, v) {
+        if (k !== key) throw new Error('backup blocked');
+        put(k, v);
+      };
+      FB.store.addXP(5);
+      eq(db.getItem(key), 'broken', 'original held until a backup succeeds');
+      db.setItem = function (k, v) {
+        if (k.indexOf(key + '.broken-') === 0) backedUp = v === 'broken';
+        put(k, v);
+      };
+      FB.store.addXP(2);
+      ok(backedUp, 'backup completed before overwrite');
+      eq(JSON.parse(db.getItem(key)).xp, 7, 'queued and new changes kept');
+    } finally {
+      db.setItem = put;
+      FB.toast = toast;
+      if (original === null) db.removeItem(key); else put(key, original);
       FB.store._refresh();
     }
   });

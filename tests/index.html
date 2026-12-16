@@ -21,6 +21,17 @@
   <!-- Same load order as index.html, minus screens/app (tests don't need the UI shell). -->
   <script src="../js/core/util.js"></script>
   <script src="../js/core/theory.js"></script>
+  <script>
+    // Never run destructive test cases against the player's browser storage.
+    window.FB.testStorage = (function () {
+      var data = Object.create(null);
+      return {
+        getItem: function (k) { return k in data ? data[k] : null; },
+        setItem: function (k, v) { data[k] = String(v); },
+        removeItem: function (k) { delete data[k]; }
+      };
+    })();
+  </script>
   <script src="../js/core/storage.js"></script>
   <script src="../js/core/audio.js"></script>
   <script src="../js/core/svg.js"></script>
